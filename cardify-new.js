@@ -596,7 +596,7 @@ window.cardifyEnsureUI = function () {
         style.id = 'cardify-layout-lampa-mx-style';
         style.textContent =
             ':root{--text-color:#f5f5f5;}' +
-            'body,.full-start-new__details,.card__vote,.menu__item,.card__promo{color:var(--text-color);}' +
+            'body,.full-start-new__details,.card__vote,.menu__item,.card__promo,.watch-sync-meta__episode{color:var(--text-color);}' +
             '.menu__item.focus, .menu__item.traverse, .menu__item.hover,.head__action.focus, .head__action.hover,.full-start__button.focus,.full-person.focus,.tag-count__count,.tag-count.focus { background-color:var(--text-color);}' +
             '.full-start__pg, .full-start__status {border-color:var(--text-color);}' +
             '.head__logo-icon { display: none; }' +
