@@ -595,6 +595,8 @@ window.cardifyEnsureUI = function () {
         var style = document.createElement('style');
         style.id = 'cardify-layout-lampa-mx-style';
         style.textContent =
+            ':root{--text-color:#f5f5f5;}' +
+            'body{color:var(--text-color);}' +
             '.head__logo-icon { display: none; }' +
             '.head__action.head__settings.selector.black-friday__button, .head__action.selector.open--broadcast, .head__action.selector.open--friends,.head__markers {display: none !important;}' +
             '.head__time-now {margin-left: 0.8em;}' +
