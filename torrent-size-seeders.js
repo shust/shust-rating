@@ -12,10 +12,7 @@
         '.torrent-item.compact-ready .snack-size-seeds{display:none!important;}',
         '.torrent-item .snack-size-seeds__size{font-size:1.228em;font-weight:600;line-height:1.2;color:#fff;}',
         '.torrent-item .snack-size-seeds__count{font-size:1.008em;font-weight:600;line-height:1.2;color:#30d158;margin-top:.263em;}',
-        '.torrent-item .snack-size-seeds__count--none{color:rgba(235,235,245,.4);}',
-        '.torrent-item.focus .snack-size-seeds__size{color:#000;}',
-        '.torrent-item.focus .snack-size-seeds__count{color:#1a7f37;}',
-        '.torrent-item.focus .snack-size-seeds__count--none{color:rgba(0,0,0,.4);}'
+        '.torrent-item .snack-size-seeds__count--none{color:rgba(235,235,245,.4);}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(style);
     function update(item) {
