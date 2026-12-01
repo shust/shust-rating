@@ -59,16 +59,56 @@
     var REL_NAMES = {bdremux:'BDRemux',remux:'Remux',bdrip:'BDRip',bluray:'Blu-ray','blu-ray':'Blu-ray',blueray:'Blu-ray','blue-ray':'Blu-ray','web-dl':'WEB-DL',webdl:'WEB-DL','web-dlrip':'WEB-DLRip',webrip:'WEBRip',hdrip:'HDRip',hdtvrip:'HDTVRip',hdtv:'HDTV',dvdrip:'DVDRip',tvrip:'TVRip',satrip:'SATRip',camrip:'CAMRip'};
     var REL=/(?:^|[^a-z])(bdremux|remux|bdrip|blue?-?ray|web-?dl(?:rip)?|webrip|hdtvrip|hdrip|hdtv|dvdrip|tvrip|satrip|camrip)(?![a-z])/i;
     function seasonInfo(title) {
-        var t=String(title||''), english=/\bS(\d{1,2})\s*E(\d{1,3})(?:\s*[-–—]\s*(?:S\d{1,2})?E?(\d{1,3}))?\b/i.exec(t);
-        var season=/(?:сезон[ыи]?|season|сезони)\s*:?\s*(\d+(?:\s*[-–]\s*\d+)?)|(\d+)\s*(?:-\s*)?(?:сезон[а-яи]*|season)(?![а-яa-z])/i.exec(t);
-        var range=/(\d{1,3})\s*[-–—]\s*(\d{1,3})\s*(?:серии|серия|серий|episodes?|eps?\b)/i.exec(t) || /(?:серии|серия|серий|episodes?|eps?\b)\s*[:№]?\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?/i.exec(t);
-        if(!range&&season){var tail=t.slice(season.index+season[0].length);range=/^\s*[:;,]\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?(?=\s*(?:сер|из\b|\)|\]|\/|$))/i.exec(tail);}
-        var simple=/\bS(\d{1,2})\b/i.exec(t);
-        var n=english?String(+english[1]):season?String(season[1]||season[2]).replace(/\s+/g,''):simple?String(+simple[1]):'';
-        if(!n)return '';
-        var start=english?english[2]:range&&range[1], end=english?english[3]:range&&range[2];
-        var episodes=start?String(+start)+(end&&+end!==+start?'-'+String(+end):''):'';
-        return 'Сезон '+n+(episodes?' ('+episodes+')':'');
+        var text = String(title || '').replace(/[‐‑‒–—−]/g, '-');
+        var compact = /(?:^|[^a-zа-яё0-9])s(\d{1,2})[\s._-]*e(?=\d)/i.exec(text) ||
+            /(?:^|[^a-zа-яё0-9])(?:s)?(\d{1,2})\s*[xх×]\s*(?=\d{1,3}(?![a-zа-яё0-9]))/i.exec(text);
+        var number = '(\\d{1,2})(?:\\s*-\\s*s?(\\d{1,2}))?';
+        var seasonWord = '(?:seasons?|сезон(?:а|ов|ы|и|ів)?)';
+        var boundary = '(?:^|[^a-zа-яё0-9])';
+        var season = compact || new RegExp(boundary + seasonWord + '\\s*[:№]?\\s*' + number + '(?!\\d)', 'i').exec(text) ||
+            new RegExp(boundary + number + '(?:-?(?:й|ый|ой|st|nd|rd|th))?\\s*' + seasonWord + '(?![a-zа-яё])', 'i').exec(text) ||
+            new RegExp(boundary + 's' + number + '(?![a-zа-яё0-9])', 'i').exec(text);
+        if (!season) return '';
+    
+        var label = 'Сезон ' + Number(season[1]);
+        if (season[2]) label += '-' + Number(season[2]);
+        var tail = text.slice(season.index + season[0].length);
+        var episodeWord = '(?:сер(?:ия|ии|ию|ий|ія|ії|ій|\\.)|эпизод(?:ы|а|ов)?|episodes?|eps?\\.?)';
+        var episodeNumbers = '(\\d{1,3})(?:\\s*(?:-|по\\s+|to\\s+)(?:\\s*(?:s\\d{1,2}[\\s._-]*e|\\d{1,2}\\s*[xх×]\\s*|e))?\\s*(\\d{1,3}))?(?![\\da-df-zа-яё])';
+        var episodes = compact && new RegExp('^' + episodeNumbers, 'i').exec(tail);
+        if (!episodes) {
+            var afterSeason = tail.replace(/^[\s.,:;/(\[№#-]+/, '');
+            episodes = new RegExp('^' + episodeWord + '\\s*[:№#]?\\s*' + episodeNumbers, 'i').exec(afterSeason) ||
+                new RegExp('^e' + episodeNumbers, 'i').exec(afterSeason) ||
+                new RegExp('^' + episodeNumbers + '(?=\\s*(?:' + episodeWord + '|из\\s+\\d|of\\s+\\d|[)\\]/]|$))', 'i').exec(afterSeason);
+            if (episodes) tail = afterSeason;
+        }
+        if (!episodes && !compact) {
+            episodes = new RegExp(boundary + episodeNumbers + '\\s*' + episodeWord + '(?![a-zа-яё])', 'i').exec(text) ||
+                new RegExp(boundary + episodeWord + '\\s*[:№#]?\\s*' + episodeNumbers, 'i').exec(text);
+            if (episodes) tail = text;
+        }
+        if (!episodes) return label;
+    
+        var firstEpisode = Number(episodes[1]);
+        var lastEpisode = episodes[2] ? Number(episodes[2]) : firstEpisode;
+        var range = episodes[0].match(/-\s*(?:s(\d{1,2})[\s._-]*e|(\d{1,2})\s*[xх×])\s*\d/i);
+        var endSeason = range && Number(range[1] || range[2]);
+        if (endSeason && endSeason !== Number(season[1])) {
+            return label + ' (' + firstEpisode + ') – сезон ' + endSeason + ' (' + lastEpisode + ')';
+        }
+        var description = String(firstEpisode);
+        if (lastEpisode !== firstEpisode) description += '-' + lastEpisode;
+        var rest = tail.slice(episodes.index + episodes[0].length);
+        var nextEpisode = /^[\s._]*(?:e|[,;+]\s*e?)\s*(\d{1,3})(?![a-zа-яё0-9])/i;
+        var next;
+        while ((next = nextEpisode.exec(rest))) {
+            description += ', ' + Number(next[1]);
+            rest = rest.slice(next[0].length);
+        }
+        var total = new RegExp('^\\s*(?:' + episodeWord + '\\s*)?(?:из|of|/)\\s*(\\d{1,3})(?![a-zа-яё0-9])', 'i').exec(rest);
+        if (total && Number(total[1]) >= Math.max(firstEpisode, lastEpisode)) description += ' из ' + Number(total[1]);
+        return label + ' (' + description + ')';
     }
     function releaseName(title) {
         var t=String(title||''), m=REL.exec(t), r=/(?:^|[^\d])(2160|1080|720|576|480)[pрi]/i.exec(t), out=[], season=seasonInfo(t);
