@@ -23,6 +23,7 @@
         '.torrent-compact .torrent-filter .simple-button.focus{background-color:#fff!important;color:#000}',
         '.torrent-compact .torrent-filter .simple-button.focus>span,.torrent-compact .torrent-filter .simple-button.focus>div{color:#000}',
         '.torrent-compact .torrent-list{padding:.4em 1.5em 3em}',
+        '.torrent-compact .torrent-item.compact-ukr-hidden{display:none!important}',
         '.torrent-compact .torrent-item,.torrent-compact .watched-history{position:relative;margin:0 0 .614em;padding:1.25em 1.25em;border-radius:.877em;background-color: #ebebff21;border:0}',
         '.torrent-compact .watched-history{display:flex;align-items:center;color:rgba(235,235,245,.7)}',
         '.torrent-compact .watched-history__icon{width:1.3em;height:1.3em;margin-right:.7em;opacity:.7}',
@@ -163,9 +164,63 @@
             seen.push({name:name,initial:initials?initials[1]:'',language:language});return true;
         });
     }
+    function shouldHideUkrainianAudio(streams) {
+        if (!Array.isArray(streams)) return false;
+        var hasUkrainian = false;
+        for (var i = 0; i < streams.length; i++) {
+            var stream = streams[i];
+            if (!stream || !stream.codec_type) return false;
+            if (stream.codec_type !== 'audio') continue;
+            var tag = String(stream.tags && stream.tags.language || '').trim().toLowerCase();
+            var code = /^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*$/.test(tag) ? tag.split(/[-_]/)[0] : tag;
+            if (/^(?:ru|rus|russian|русский|be|bel|blr|belarusian|белорусский|беларуская)$/.test(code)) return false;
+            if (/^(?:uk|ukr|ukrainian|украинский|українська)$/.test(code)) {
+                hasUkrainian = true;
+            } else if (!/^[a-z]{2,3}$/.test(code) || /^(?:und|mul|mis|zxx|unk|un|xx|xxx|q[a-t][a-z])$/.test(code)) {
+                return false;
+            }
+        }
+        return hasUkrainian;
+    }
+
+    var audioVisibilityChanges = [];
+    function updateAudioVisibility(item, streams) {
+        var hidden = shouldHideUkrainianAudio(streams);
+        if (item.hasClass('compact-ukr-hidden') === hidden) return;
+        item.toggleClass('compact-ukr-hidden', hidden).toggleClass('selector', !hidden);
+        audioVisibilityChanges.push(item[0]);
+        schedule();
+    }
+
+    function updateAudioNavigation() {
+        if (!audioVisibilityChanges.length) return;
+        var changes = audioVisibilityChanges;
+        audioVisibilityChanges = [];
+        var navigator = Lampa.Navigator || window.Navigator;
+        if (!navigator || typeof navigator.remove !== 'function') return;
+        var focused = navigator.getFocusedElement && navigator.getFocusedElement();
+        var lostFocus = false;
+        changes.forEach(function (row) {
+            if (!document.documentElement.contains(row)) return;
+            if (row.classList.contains('compact-ukr-hidden')) {
+                navigator.remove(row);
+                if (row === focused) lostFocus = true;
+            } else if ($(row).closest('.activity--active').length && Lampa.Controller &&
+                       Lampa.Controller.enabled().name === 'content' && navigator.add) {
+                navigator.add(row);
+            }
+        });
+        if (lostFocus && navigator.focus) {
+            var next = $(focused).nextAll('.torrent-item.selector:visible')[0] ||
+                $(focused).prevAll('.torrent-item.selector:visible')[0];
+            if (!next || !navigator.focus(next)) navigator.focus();
+        }
+    }
+
     function renderRow(element,item) {
         if(!item||!item.length)return;
         element=element||{};
+        updateAudioVisibility(item, element.ffprobe);
         var original=item.find('.torrent-item__ffprobe'), pills={resolution:[],audio:[],channels:[]};
         original.children().each(function(){var m=/(?:^|\s)m-(\w+)/.exec(this.className), v=$(this).text().trim();if(m&&pills[m[1]]&&v)pills[m[1]].push(v);});
         var txt=function(v,selector){v=v===undefined||v===null?'':String(v).trim();return v||item.find(selector).first().text().trim();};
@@ -208,7 +263,7 @@
         line.find('.filter--search').toggleClass('compact-has-query',!!line.find('.filter--search>div').text().trim());
     }
     var timer=0,viewedObserver;
-    function schedule(){if(!timer)timer=setTimeout(function(){timer=0;try{updateChips();}catch(e){}},0);}
+    function schedule(){if(!timer)timer=setTimeout(function(){timer=0;try{updateAudioNavigation();}catch(e){} try{updateChips();}catch(e){}},0);}
     function start(){
         Lampa.Listener.follow('activity',function(e){if(e.type==='init'&&e.component==='torrents'&&e.object&&e.object.activity){e.object.activity.render().addClass('torrent-compact');schedule();}});
         Lampa.Listener.follow('torrent',function(e){
