@@ -47,6 +47,7 @@
         '.torrent-compact .torrent-item.focus .compact-quality{border-color:rgba(0,0,0,.6)}',
         '.torrent-compact .torrent-item.focus .compact-quality--hi{background:#000;color:#fff;border-color:#000}',
         '.torrent-compact .torrent-item.focus .compact-seeds{color:#1a7f37}',
+        '.torrent-compact .compact-seeds--low,.torrent-compact .torrent-item.focus .compact-seeds--low{color:#ff9500}',
         '.torrent-compact .torrent-item.focus:after,.torrent-compact .torrent-item.focus:before,.torrent-compact .watched-history.focus:after,.torrent-compact .watched-history.focus:before{display:none}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(style);
@@ -116,7 +117,7 @@
         row.find('.compact-name').text(releaseName(title));row.find('.compact-audio').text(sub.join(' · '));
         row.find('.compact-meta').text([date,tracker].filter(Boolean).join(' · '));
         row.find('.compact-size').text(txt(element.size||element.Size,'.torrent-item__size'));
-        row.find('.compact-seeds').text('↑ '+seeds).toggleClass('compact-seeds--none',!seeds);
+        row.find('.compact-seeds').text('↑ '+seeds).toggleClass('compact-seeds--none',!seeds).toggleClass('compact-seeds--low',seeds>0&&seeds<10);
         item.children('.torrent-item__viewed').appendTo(top); item.addClass('compact-ready');
         if(original.length&&window.MutationObserver&&!item[0].compactObserver){var pending=false;item[0].compactObserver=new MutationObserver(function(){if(pending)return;pending=true;setTimeout(function(){pending=false;renderRow(element,item);},0);});item[0].compactObserver.observe(original[0],{childList:true,subtree:true,characterData:true});}
     }
