@@ -65,16 +65,23 @@
             /(?:^|[^a-zа-яё0-9])(?:s)?(\d{1,2})\s*[xх×]\s*(?=\d{1,3}(?![a-zа-яё0-9]))/i.exec(text);
         var number = '(\\d{1,2})(?:\\s*-\\s*s?(\\d{1,2}))?';
         var seasonWord = '(?:seasons?|сезон(?:а|ов|ы|и|ів)?)';
+        var episodeWord = '(?:сер(?:ия|ии|ию|ий|ія|ії|ій|\\.)|эпизод(?:ы|а|ов)?|episodes?|eps?\\.?)';
         var boundary = '(?:^|[^a-zа-яё0-9])';
-        var season = compact || new RegExp(boundary + seasonWord + '\\s*[:№]?\\s*' + number + '(?!\\d)', 'i').exec(text) ||
-            new RegExp(boundary + number + '(?:-?(?:й|ый|ой|st|nd|rd|th))?\\s*' + seasonWord + '(?![a-zа-яё])', 'i').exec(text) ||
-            new RegExp(boundary + 's' + number + '(?![a-zа-яё0-9])', 'i').exec(text);
+        var season = compact;
+        if (!season) {
+            var wordFirst = new RegExp(boundary + seasonWord + '\\s*[:№]?\\s*' + number + '(?!\\d)', 'i').exec(text);
+            var numberFirst = new RegExp(boundary + number + '(?:-?(?:й|ый|ой|st|nd|rd|th))?\\s*' + seasonWord + '(?![a-zа-яё])', 'i').exec(text);
+            // In "3 сезон: 1-8 серии", the numbers after the colon are episodes.
+            var hasEpisodePrefix = numberFirst && new RegExp(boundary + episodeWord + '\\s*[:№#]?\\s*$', 'i').test(text.slice(0, numberFirst.index));
+            if (numberFirst && !hasEpisodePrefix && (!wordFirst || numberFirst.index < wordFirst.index)) season = numberFirst;
+            else season = wordFirst;
+            if (!season) season = new RegExp(boundary + 's' + number + '(?![a-zа-яё0-9])', 'i').exec(text);
+        }
         if (!season) return '';
-    
+
         var label = 'Сезон ' + Number(season[1]);
         if (season[2]) label += '-' + Number(season[2]);
         var tail = text.slice(season.index + season[0].length);
-        var episodeWord = '(?:сер(?:ия|ии|ию|ий|ія|ії|ій|\\.)|эпизод(?:ы|а|ов)?|episodes?|eps?\\.?)';
         var episodeNumbers = '(\\d{1,3})(?:\\s*(?:-|по\\s+|to\\s+)(?:\\s*(?:s\\d{1,2}[\\s._-]*e|\\d{1,2}\\s*[xх×]\\s*|e))?\\s*(\\d{1,3}))?(?![\\da-df-zа-яё])';
         var episodes = compact && new RegExp('^' + episodeNumbers, 'i').exec(tail);
         if (!episodes) {
@@ -87,10 +94,13 @@
         if (!episodes && !compact) {
             episodes = new RegExp(boundary + episodeNumbers + '\\s*' + episodeWord + '(?![a-zа-яё])', 'i').exec(text) ||
                 new RegExp(boundary + episodeWord + '\\s*[:№#]?\\s*' + episodeNumbers, 'i').exec(text);
-            if (episodes) tail = text;
+            if (episodes) {
+                var episodeEnd = episodes.index + episodes[0].length;
+                tail = episodeEnd <= season.index ? text.slice(0, season.index) : text;
+            }
         }
         if (!episodes) return label;
-    
+
         var firstEpisode = Number(episodes[1]);
         var lastEpisode = episodes[2] ? Number(episodes[2]) : firstEpisode;
         var range = episodes[0].match(/-\s*(?:s(\d{1,2})[\s._-]*e|(\d{1,2})\s*[xх×])\s*\d/i);
@@ -99,14 +109,17 @@
             return label + ' (' + firstEpisode + ') – сезон ' + endSeason + ' (' + lastEpisode + ')';
         }
         var description = String(firstEpisode);
-        if (lastEpisode !== firstEpisode) description += '-' + lastEpisode;
+        var singleEpisode = lastEpisode === firstEpisode;
+        if (!singleEpisode) description += '-' + lastEpisode;
         var rest = tail.slice(episodes.index + episodes[0].length);
-        var nextEpisode = /^[\s._]*(?:e|[,;+]\s*e?)\s*(\d{1,3})(?![a-zа-яё0-9])/i;
+        var nextEpisode = /^[\s._]*(?:e|[,;+]\s*e?)\s*(\d{1,3})(?:(?=e\d)|(?![a-zа-яё0-9]))/i;
         var next;
         while ((next = nextEpisode.exec(rest))) {
             description += ', ' + Number(next[1]);
+            singleEpisode = false;
             rest = rest.slice(next[0].length);
         }
+        if (singleEpisode) description += ' серия';
         var total = new RegExp('^\\s*(?:' + episodeWord + '\\s*)?(?:из|of|/)\\s*(\\d{1,3})(?![a-zа-яё0-9])', 'i').exec(rest);
         if (total && Number(total[1]) >= Math.max(firstEpisode, lastEpisode)) description += ' из ' + Number(total[1]);
         return label + ' (' + description + ')';
