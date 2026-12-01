@@ -239,7 +239,7 @@
         var row=item.children('.compact-row');
         if(!row.length){row=$('<div class="compact-row"><div class="compact-left"><div class="compact-top"><span class="compact-name"></span></div><div class="compact-audio"></div><div class="compact-meta"></div></div><div class="compact-right"><div class="compact-size"></div><div class="compact-seeds"></div></div></div>');item.append(row);}
         var top=row.find('.compact-top'); top.children('.compact-quality').remove();
-        quality.forEach(function(q){$('<span class="compact-quality"></span>').toggleClass('compact-quality--hi',/^(4K|HDR|DV)/i.test(q)).toggleClass('compact-quality--hdr',/^4K\s*HDR$/i.test(q)).toggleClass('compact-quality--dv',/^4K\s*DV$/i.test(q)).text(q).insertBefore(top.find('.compact-name'));});
+        quality.forEach(function(q){$('<span class="compact-quality"></span>').toggleClass('compact-quality--hi',/^(4K|HDR|DV)/i.test(q)).toggleClass('compact-quality--hdr',/^4K\s*HDR$/i.test(q)).toggleClass('compact-quality--dv',/^4K\s*DV$/i.test(q)).text(q.replace(/^1080[pр]$/i, 'FHD')).insertBefore(top.find('.compact-name'));});
         row.find('.compact-name').text(releaseName(title));row.find('.compact-audio').text(sub.join(' · '));
         row.find('.compact-meta').text([date,tracker].filter(Boolean).join(' · '));
         row.find('.compact-size').text(txt(element.size||element.Size,'.torrent-item__size'));
