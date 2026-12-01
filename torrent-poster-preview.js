@@ -76,6 +76,10 @@
         if(m)out.push(REL_NAMES[m[1].toLowerCase()]||m[1]);
         if(r)out.push(r[1]+'p');
         if(/(?:^|[^a-z])(?:hevc|[hx]\.?265)(?![a-z0-9])/i.test(t))out.push('HEVC');
+        if(/(?:^|[^a-zа-яё0-9])ts(?![a-zа-яё0-9])/i.test(t))out.push('TS');
+        var tc=/(?:^|[^a-zа-яё0-9])(tc|тс)(?![a-zа-яё0-9])/i.exec(t);
+        if(tc)out.push(tc[1].toUpperCase());
+        if(/(?:^|[^a-zа-яё0-9])ad(?![a-zа-яё0-9])/i.test(t))out.push('AD');
         if(/\bopen[\s._-]*matte\b/i.test(t))out.push('Open Matte');
         if(/\bai[\s._-]*upscal(?:e|ed|ing)\b/i.test(t))out.push('AI Upscale');
         if(/режисс[её]рск(?:ая|ой|ую|ое|ие)\s*(?:версия|версию|версиями|вариант|монтаж)?|\bdirector(?:['’]s)?(?:[\s._-]*(?:cut|edition|version))?\b/i.test(t))out.push('Режиссёрская версия');
