@@ -32,6 +32,8 @@
         '.torrent-compact .compact-top{display:flex;align-items:center;min-width:0}',
         '.torrent-compact .compact-quality{flex-shrink:0;display:inline-block;border:1px solid rgba(255,255,255,.6);border-radius:.3em;padding:0 .35em;margin-right:.4em;font-size:.921em;font-weight:700;line-height:1.5}',
         '.torrent-compact .compact-quality--hi{background:#fff;color:#000;border-color:#fff}',
+        '.torrent-compact .compact-quality--hdr{background:#49180d!important;color:#fff!important;border-color:transparent!important;box-shadow:none!important}',
+        '.torrent-compact .compact-quality--dv{background:#7b6c00!important;color:#fff!important;border-color:transparent!important;box-shadow:none!important}',
         '.torrent-compact .compact-name{font-size:1.228em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}',
         '.torrent-compact .compact-audio{font-size:1.008em;color:rgba(235,235,245,.72);margin-top:.263em;white-space:normal;overflow-wrap:anywhere;line-height:1.35}',
         '.torrent-compact .compact-meta{font-size:.921em;color:rgba(235,235,245,.5);margin-top:.175em;white-space:normal;overflow-wrap:anywhere}',
@@ -50,12 +52,24 @@
     (document.head || document.documentElement).appendChild(style);
     var REL_NAMES = {bdremux:'BDRemux',remux:'Remux',bdrip:'BDRip',bluray:'Blu-ray','blu-ray':'Blu-ray',blueray:'Blu-ray','blue-ray':'Blu-ray','web-dl':'WEB-DL',webdl:'WEB-DL','web-dlrip':'WEB-DLRip',webrip:'WEBRip',hdrip:'HDRip',hdtvrip:'HDTVRip',hdtv:'HDTV',dvdrip:'DVDRip',tvrip:'TVRip',satrip:'SATRip',camrip:'CAMRip'};
     var REL=/(?:^|[^a-z])(bdremux|remux|bdrip|blue?-?ray|web-?dl(?:rip)?|webrip|hdtvrip|hdrip|hdtv|dvdrip|tvrip|satrip|camrip)(?![a-z])/i;
+    function seasonInfo(title) {
+        var t=String(title||''), english=/\bS(\d{1,2})\s*E(\d{1,3})(?:\s*[-–—]\s*(?:S\d{1,2})?E?(\d{1,3}))?\b/i.exec(t);
+        var season=/(?:сезон[ыи]?|season|сезони)\s*:?\s*(\d+(?:\s*[-–]\s*\d+)?)|(\d+)\s*(?:-\s*)?(?:сезон[а-яи]*|season)(?![а-яa-z])/i.exec(t);
+        var range=/(\d{1,3})\s*[-–—]\s*(\d{1,3})\s*(?:серии|серия|серий|episodes?|eps?\b)/i.exec(t) || /(?:серии|серия|серий|episodes?|eps?\b)\s*[:№]?\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?/i.exec(t);
+        if(!range&&season){var tail=t.slice(season.index+season[0].length);range=/^\s*[:;,]\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?(?=\s*(?:сер|из\b|\)|\]|\/|$))/i.exec(tail);}
+        var simple=/\bS(\d{1,2})\b/i.exec(t);
+        var n=english?String(+english[1]):season?String(season[1]||season[2]).replace(/\s+/g,''):simple?String(+simple[1]):'';
+        if(!n)return '';
+        var start=english?english[2]:range&&range[1], end=english?english[3]:range&&range[2];
+        var episodes=start?String(+start)+(end&&+end!==+start?'-'+String(+end):''):'';
+        return 'Сезон '+n+(episodes?' ('+episodes+')':'');
+    }
     function releaseName(title) {
-        var t=String(title||''), m=REL.exec(t), r=/(?:^|[^\d])(2160|1080|720|576|480)[pрi]/i.exec(t), sn=/(?:сезон[ыи]?|season|сезони)\s*:?\s*(\d+(?:\s*[-–]\s*\d+)?)|\bS(\d{1,2})(?:E\d+)?\b/i.exec(t), out=[];
+        var t=String(title||''), m=REL.exec(t), r=/(?:^|[^\d])(2160|1080|720|576|480)[pрi]/i.exec(t), out=[], season=seasonInfo(t);
+        if(season)out.push(season);
         if(m)out.push(REL_NAMES[m[1].toLowerCase()]||m[1]);
         if(r)out.push(r[1]+'p');
         if(/(?:^|[^a-z])(?:hevc|[hx]\.?265)(?![a-z0-9])/i.test(t))out.push('HEVC');
-        if(sn)out.push('Сезон '+String(sn[1]||+sn[2]).replace(/\s+/g,''));
         return out.join(' · ')||t.split(/\s\/\s|\[/)[0].trim()||t;
     }
     function unique(values) {
@@ -71,12 +85,18 @@
         if(!audio.length&&String(title).indexOf(']')!==-1){var tail=String(title).split(']').pop().replace(/^[\s|,]+/,'').trim();if(tail)sub.push(tail);}
         if(pills.channels.length)sub.push(pills.channels[0]);
         if(/dolby\s*vision|(?:^|[^a-z])dv(?![a-z])/i.test(title)&&!quality.some(function(q){return /\bdv\b/i.test(q);}))quality.push('DV');
+        var has4k=quality.some(function(q){return /^(?:4K|2160p)/i.test(q);}) || /(?:\b4k\b|2160p)/i.test(title);
+        if(has4k){
+            var hasHDR=quality.some(function(q){return /\bHDR/i.test(q);}) || /\bHDR(?:10\+?)?\b/i.test(title);
+            var hasDV=quality.some(function(q){return /\bDV\b/i.test(q);}) || /dolby\s*vision|(?:^|[^a-z])dv(?![a-z])/i.test(title);
+            if(hasHDR||hasDV){quality=quality.filter(function(q){return !/^(?:4K|2160p|HDR(?:10\+?)?|DV|4K\s*(?:HDR|DV))$/i.test(q);}); if(hasHDR)quality.unshift('4K HDR'); if(hasDV)quality.splice(hasHDR?1:0,0,'4K DV');}
+        }
         var date=txt(element.date,'.torrent-item__date'), tracker=txt(element.tracker||element.Tracker,'.torrent-item__tracker');
         var seeds=parseInt(element.seeds!==undefined?element.seeds:element.Seeders,10)||0;
         var row=item.children('.compact-row');
         if(!row.length){row=$('<div class="compact-row"><div class="compact-left"><div class="compact-top"><span class="compact-name"></span></div><div class="compact-audio"></div><div class="compact-meta"></div></div><div class="compact-right"><div class="compact-size"></div><div class="compact-seeds"></div></div></div>');item.append(row);}
         var top=row.find('.compact-top'); top.children('.compact-quality').remove();
-        quality.forEach(function(q){$('<span class="compact-quality"></span>').toggleClass('compact-quality--hi',/^(4K|HDR|DV)/i.test(q)).text(q).insertBefore(top.find('.compact-name'));});
+        quality.forEach(function(q){$('<span class="compact-quality"></span>').toggleClass('compact-quality--hi',/^(4K|HDR|DV)/i.test(q)).toggleClass('compact-quality--hdr',/^4K\s*HDR$/i.test(q)).toggleClass('compact-quality--dv',/^4K\s*DV$/i.test(q)).text(q).insertBefore(top.find('.compact-name'));});
         row.find('.compact-name').text(releaseName(title));row.find('.compact-audio').text(sub.join(' · '));
         row.find('.compact-meta').text([date,tracker].filter(Boolean).join(' · '));
         row.find('.compact-size').text(txt(element.size||element.Size,'.torrent-item__size'));
@@ -84,7 +104,7 @@
         item.children('.torrent-item__viewed').appendTo(top); item.addClass('compact-ready');
         if(original.length&&window.MutationObserver&&!item[0].compactObserver){var pending=false;item[0].compactObserver=new MutationObserver(function(){if(pending)return;pending=true;setTimeout(function(){pending=false;renderRow(element,item);},0);});item[0].compactObserver.observe(original[0],{childList:true,subtree:true,characterData:true});}
     }
-    var chips=[{key:'quality',val:'4k',label:'4K'},{key:'quality',val:'1080p',label:'1080p'},{key:'lang',uk:true,label:'UKR'}];
+    var chips=[{key:'quality',val:'4k',label:'4K'},{key:'quality',val:'1080p',label:'1080p'}];
     function component(){try{var a=Lampa.Activity.active();return a&&a.component==='torrents'&&a.activity&&a.activity.component;}catch(e){return null;}}
     function filterData(comp){var data=comp.getFilterData();if(typeof data==='string'){try{data=JSON.parse(data||'{}');}catch(e){data={};}}return data&&typeof data==='object'?data:{};}
     function chipValue(c){return c.uk?Lampa.Lang.translate('filter_lang_uk'):c.val;}
