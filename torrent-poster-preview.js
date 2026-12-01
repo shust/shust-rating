@@ -41,7 +41,7 @@
         '.torrent-compact .compact-quality--hdr{background:#49180d!important;color:#fff!important;border-color:transparent!important;box-shadow:none!important}',
         '.torrent-compact .compact-quality--dv{background:#7b6c00!important;color:#fff!important;border-color:transparent!important;box-shadow:none!important}',
         '.torrent-compact .compact-name{font-size:1.4em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}',
-        '.torrent-compact .compact-audio{font-size:1.2em;color:rgba(235,235,245,.72);margin-top:.5em;white-space:normal;overflow-wrap:anywhere;line-height:1.35}',
+        '.torrent-compact .compact-audio{font-size:1.2em;color:rgba(235,235,245,.72);margin-top:.5em;white-space:normal;overflow-wrap:anywhere;line-height:1.35;font-weight: 500;}',
         '.torrent-compact .compact-meta{font-size:1.1em;color:rgba(235,235,245,.5);margin-top:.7em;white-space:normal;overflow-wrap:anywhere}',
         '.torrent-compact .compact-right{flex-shrink:0;text-align:right;margin-left:1em}',
         '.torrent-compact .compact-size{font-size:1.4em;font-weight:600;white-space:nowrap}',
