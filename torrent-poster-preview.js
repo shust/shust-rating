@@ -22,7 +22,7 @@
         '.torrent-compact .torrent-filter .simple-button.focus{background-color:#fff!important;color:#000}',
         '.torrent-compact .torrent-filter .simple-button.focus>span,.torrent-compact .torrent-filter .simple-button.focus>div{color:#000}',
         '.torrent-compact .torrent-list{padding:.4em 1.5em 3em}',
-        '.torrent-compact .torrent-item,.torrent-compact .watched-history{position:relative;margin:0 0 .614em;padding:.965em 1.228em;border-radius:.877em;background:rgba(255,255,255,.12);border:0}',
+        '.torrent-compact .torrent-item,.torrent-compact .watched-history{position:relative;margin:0 0 .614em;padding:.965em 1.228em;border-radius:.877em;background-color: #ebebff21;border:0}',
         '.torrent-compact .watched-history{display:flex;align-items:center;color:rgba(235,235,245,.7)}',
         '.torrent-compact .watched-history__icon{width:1.3em;height:1.3em;margin-right:.7em;opacity:.7}',
         '.torrent-compact .watched-history__icon svg{width:100%;height:100%}',
