@@ -89,7 +89,7 @@
         if(has4k){
             var hasHDR=quality.some(function(q){return /\bHDR/i.test(q);}) || /\bHDR(?:10\+?)?\b/i.test(title);
             var hasDV=quality.some(function(q){return /\bDV\b/i.test(q);}) || /dolby\s*vision|(?:^|[^a-z])dv(?![a-z])/i.test(title);
-            if(hasHDR||hasDV){quality=quality.filter(function(q){return !/^(?:4K|2160p|HDR(?:10\+?)?|DV|4K\s*(?:HDR|DV))$/i.test(q);}); if(hasHDR)quality.unshift('4K HDR'); if(hasDV)quality.splice(hasHDR?1:0,0,'4K DV');}
+            if(hasHDR||hasDV){quality=quality.filter(function(q){return !/^(?:4K|2160p|HDR(?:10\+?)?|DV|4K\s*(?:HDR|DV))$/i.test(q);}); if(hasDV)quality.unshift('4K DV'); else if(hasHDR)quality.unshift('4K HDR');}
         }
         var date=txt(element.date,'.torrent-item__date'), tracker=txt(element.tracker||element.Tracker,'.torrent-item__tracker');
         var seeds=parseInt(element.seeds!==undefined?element.seeds:element.Seeders,10)||0;
