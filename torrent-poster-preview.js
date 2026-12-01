@@ -16,7 +16,8 @@
         '.torrent-compact .torrent-filter .simple-button>div{background:none!important;border:0;padding:0;margin:0 0 0 .4em;font-size:1em;color:rgba(235,235,245,.6);max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.torrent-compact .torrent-filter .simple-button>div.hide{display:none}',
         '.torrent-compact .torrent-filter .simple-button>svg{width:1em;height:1em;flex-shrink:0}',
-        '.torrent-compact .torrent-filter .filter--back,.torrent-compact .torrent-filter .filter--search:not(.compact-has-query){width:2.08em;padding:0;justify-content:center}',
+        '.torrent-compact .torrent-filter .filter--back{display:none!important}',
+        '.torrent-compact .torrent-filter .filter--search:not(.compact-has-query){width:2.08em;padding:0;justify-content:center}',
         '.torrent-compact .torrent-filter .filter--search:not(.compact-has-query)>div{display:none}',
         '.torrent-compact .torrent-filter .compact-chip--on{background-color:rgba(255,255,255,.85)!important;color:#000;font-weight:600}',
         '.torrent-compact .torrent-filter .simple-button.focus{background-color:#fff!important;color:#000}',
@@ -183,6 +184,14 @@
         if(!line.length)return;
         line.closest('.activity').addClass('torrent-compact');
         line.find('.compact-chip').remove();
+        line.find('.filter--back').each(function(){
+            var hadFocus = this.classList.contains('focus');
+            var navigator = Lampa.Navigator;
+            if(navigator && navigator.remove) navigator.remove(this);
+            $(this).remove();
+            var search = line.find('.filter--search')[0];
+            if(hadFocus && search && navigator && navigator.focus) navigator.focus(search);
+        });
         line.find('.filter--search').toggleClass('compact-has-query',!!line.find('.filter--search>div').text().trim());
     }
     var timer=0,viewedObserver;
