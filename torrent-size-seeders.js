@@ -5,7 +5,7 @@
     window.torrentSizeSeedersInstalled = true;
     var style = document.createElement('style');
     style.textContent = [
-        '.torrent-item{background-color:rgb(231 242 255 / 14%);padding:.965em 1.228em;}',
+        '.torrent-item{background-color:rgb(231 242 255 / 0%);padding:.965em 1.228em;}',
         '.torrent-item.snack-size-seeds-ready:not(.compact-ready){position:relative;padding-right:8em!important;}',
         '.torrent-item.snack-size-seeds-ready:not(.compact-ready) .torrent-item__size,.torrent-item.snack-size-seeds-ready:not(.compact-ready) .torrent-item__seeds{display:none!important;}',
         '.torrent-item .snack-size-seeds{position:absolute;right:1.1em;top:50%;transform:translateY(-50%);text-align:right;white-space:nowrap;pointer-events:none;}',
