@@ -1,111 +1,130 @@
-/* Torrent poster preview for Lampa. Standalone experiment. */
+/* Torrent list layout and quick filters adapted from Snack TV 0.8.11. */
 (function () {
     'use strict';
-    if (window.torrentPosterPreviewInstalled) return;
-    window.torrentPosterPreviewInstalled = true;
-
+    if (window.torrentListCompactInstalled) return;
+    window.torrentListCompactInstalled = true;
+    var $ = window.jQuery || window.$;
     var style = document.createElement('style');
     style.textContent = [
-        '.torrent-item {border-radius:1em;background-color:rgb(255 255 255 / 7%);box-shadow:inset 0 0 0 1px #ffffff0f;}',
-        '.torrent-item.focus::after {border-radius:1.4em;}',
-        '.torrent-item.torrent-poster--ready {display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:1.3em;position:relative;}',
-        '.torrent-item.torrent-poster--ready > * {grid-column:2;min-width:0;}',
-        '.torrent-item > .torrent-poster__image {display:none;width:auto;height:8.5em;border-radius:.7em;object-fit:contain;}',
-        '.torrent-item.torrent-poster--ready > .torrent-poster__image {display:block;grid-column:1;grid-row:1 / span 3;align-self:start;}',
-        '.torrent-item.torrent-poster--ready .torrent-poster__quality {position:absolute;top:1.4em;left:1.4em;z-index:1;float:none;margin:0;border-radius:.4em !important;}',
-        '.torrent-item.torrent-poster--ready .torrent-poster__quality.torrent-poster__basic {background:#000 !important;box-shadow:none !important;}',
-        '.torrent-item.torrent-poster--ready > .torrent-item__viewed {grid-column:auto;grid-row:auto;left:-.75em;top:-.75em;}',
-        '.explorer.torrent-poster--explorer .explorer-card__head-left {display:none;}',
-        '.explorer.torrent-poster--explorer .explorer-card__head {margin-bottom:2em;}',
-        '.explorer.torrent-poster--explorer .explorer-card__head-rate {display:none;}',
-        '.explorer.torrent-poster--explorer .explorer-card__descr {font-weight:400;opacity:.8;}',
-        '.explorer.torrent-poster--explorer .explorer__left {padding-right:3%;}',
-        '.explorer.torrent-poster--explorer .explorer-card__title.selector.focus {text-decoration:underline;}'
+        '.torrent-compact .explorer{display:flex;flex-direction:column;height:100%}',
+        '.torrent-compact .explorer__left{display:block!important;width:auto!important;flex:none;padding:0 1.5em}',
+        '.torrent-compact .explorer__left>.scroll{height:auto!important}',
+        '.torrent-compact .explorer__left .scroll__content{padding:0!important}',
+        '.torrent-compact .explorer__files{flex:1;width:auto!important;min-width:0;padding:0}',
+        '.torrent-compact .explorer-card{position:relative;display:flex;flex-direction:column;min-height:6em;padding:5em 0 1em 5.2em}',
+        '.torrent-compact .explorer-card__head{order:2;display:block;margin:0}',
+        '.torrent-compact .explorer-card__body{order:1;margin:0;padding:0}',
+        '.torrent-compact .explorer-card__head-left{position:absolute;left:0;bottom:1em;margin:0}',
+        '.torrent-compact .explorer-card__head-img{width:4em;height:6em;border-radius:.6em;overflow:hidden;margin:0}',
+        '.torrent-compact .explorer-card__head-img img{width:100%;height:100%;object-fit:cover}',
+        '.torrent-compact .explorer-card__head-body{display:flex;align-items:center;flex-wrap:wrap;color:rgba(235,235,245,.7);margin:.3em 0 0;padding:0}',
+        '.torrent-compact .explorer-card__head-body>div{margin:0 .6em 0 0;padding:0}',
+        '.torrent-compact .explorer-card__title{font-size:1.75em;font-weight:700;line-height:1.1;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.torrent-compact .explorer-card__genres,.torrent-compact .explorer-card__descr{display:none}',
+        '.torrent-compact .explorer__files-head{padding:0 0 .4em}',
+        '.torrent-compact .explorer__files-head .scroll__body{padding:.4em 1.5em}',
+        '.torrent-compact .explorer__files-body .scroll__content{padding-top:.4em!important}',
+        '.torrent-compact .explorer__files-body .scroll--mask{-webkit-mask-image:none;mask-image:none}',
+        '.torrent-compact .torrent-filter{display:flex;align-items:center;margin:0;padding:0}',
+        '.torrent-compact .torrent-filter .simple-button{display:inline-flex;align-items:center;height:2.2em;padding:0 1em;margin:0 .55em 0 0;border-radius:3em;font-size:1em;font-weight:500;white-space:nowrap;flex-shrink:0;border:0;background-color:#303036!important;color:#fff}',
+        '.torrent-compact .torrent-filter .simple-button>span{color:inherit;margin:0}',
+        '.torrent-compact .torrent-filter .simple-button>div{background:none!important;border:0;padding:0;margin:0 0 0 .4em;font-size:1em;color:rgba(235,235,245,.6);max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.torrent-compact .torrent-filter .simple-button>div.hide{display:none}',
+        '.torrent-compact .torrent-filter .simple-button>svg{width:1em;height:1em;flex-shrink:0}',
+        '.torrent-compact .torrent-filter .filter--back,.torrent-compact .torrent-filter .filter--search:not(.compact-has-query){width:2.2em;padding:0;justify-content:center}',
+        '.torrent-compact .torrent-filter .filter--search:not(.compact-has-query)>div{display:none}',
+        '.torrent-compact .torrent-filter .compact-chip--on{background-color:rgba(255,255,255,.85)!important;color:#000;font-weight:600}',
+        '.torrent-compact .torrent-filter .simple-button.focus{background-color:#fff!important;color:#000}',
+        '.torrent-compact .torrent-filter .simple-button.focus>span,.torrent-compact .torrent-filter .simple-button.focus>div{color:#000}',
+        '.torrent-compact .torrent-list{padding:.4em 1.5em 3em}',
+        '.torrent-compact .torrent-item,.torrent-compact .watched-history{position:relative;margin:0 0 .6em;padding:.9em 1.1em;border-radius:1em;background:rgba(255,255,255,.07);border:0}',
+        '.torrent-compact .watched-history{display:flex;align-items:center;color:rgba(235,235,245,.7)}',
+        '.torrent-compact .watched-history__icon{width:1.3em;height:1.3em;margin-right:.7em;opacity:.7}',
+        '.torrent-compact .watched-history__icon svg{width:100%;height:100%}',
+        '.torrent-compact .torrent-item.compact-ready>.torrent-item__title,.torrent-compact .torrent-item.compact-ready>.torrent-item__ffprobe,.torrent-compact .torrent-item.compact-ready>.torrent-item__details{display:none}',
+        '.torrent-compact .compact-row{display:flex;align-items:center}',
+        '.torrent-compact .compact-left{flex:1;min-width:0}',
+        '.torrent-compact .compact-top{display:flex;align-items:center;min-width:0}',
+        '.torrent-compact .compact-quality{flex-shrink:0;display:inline-block;border:1px solid rgba(255,255,255,.6);border-radius:.3em;padding:0 .35em;margin-right:.4em;font-size:.8em;font-weight:700;line-height:1.5}',
+        '.torrent-compact .compact-quality--hi{background:#fff;color:#000;border-color:#fff}',
+        '.torrent-compact .compact-name{font-size:1.1em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}',
+        '.torrent-compact .compact-audio{font-size:.9em;color:rgba(235,235,245,.72);margin-top:.25em;white-space:normal;overflow-wrap:anywhere;line-height:1.35}',
+        '.torrent-compact .compact-meta{font-size:.8em;color:rgba(235,235,245,.5);margin-top:.2em;white-space:normal;overflow-wrap:anywhere}',
+        '.torrent-compact .compact-right{flex-shrink:0;text-align:right;margin-left:1em}',
+        '.torrent-compact .compact-size{font-size:1.1em;font-weight:600;white-space:nowrap}',
+        '.torrent-compact .compact-seeds{font-size:.9em;font-weight:600;color:#30d158;margin-top:.25em;white-space:nowrap}',
+        '.torrent-compact .compact-seeds--none{color:rgba(235,235,245,.4)}',
+        '.torrent-compact .compact-top .torrent-item__viewed{position:static;flex-shrink:0;display:inline-block;margin-left:.4em;width:1em;height:1em}',
+        '.torrent-compact .torrent-item.focus,.torrent-compact .watched-history.focus{background:#fff!important;background-image:none!important;color:#000}',
+        '.torrent-compact .torrent-item.focus .compact-audio,.torrent-compact .torrent-item.focus .compact-meta{color:rgba(0,0,0,.65)}',
+        '.torrent-compact .torrent-item.focus .compact-quality{border-color:rgba(0,0,0,.6)}',
+        '.torrent-compact .torrent-item.focus .compact-quality--hi{background:#000;color:#fff;border-color:#000}',
+        '.torrent-compact .torrent-item.focus .compact-seeds{color:#1a7f37}',
+        '.torrent-compact .torrent-item.focus:after,.torrent-compact .torrent-item.focus:before,.torrent-compact .watched-history.focus:after,.torrent-compact .watched-history.focus:before{display:none}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(style);
-
-    var scheduled = false;
-    function updateItem(item, posterUrl) {
-        var image = item.querySelector('.torrent-poster__image');
-        if (!image) {
-            image = document.createElement('img');
-            image.className = 'torrent-poster__image';
-            image.alt = '';
-            image.onload = function () { item.classList.add('torrent-poster--ready'); };
-            image.onerror = function () {
-                item.classList.remove('torrent-poster--ready');
-                image.removeAttribute('src');
-            };
-            item.insertBefore(image, item.firstChild);
-        }
-        if (image.getAttribute('src') !== posterUrl && image.getAttribute('data-poster-url') !== posterUrl) {
-            image.setAttribute('data-poster-url', posterUrl);
-            image.src = posterUrl;
-        }
-        var badges = item.querySelectorAll('.torrent-item__ffprobe > .m-resolution');
-        var chosen = null;
-        for (var i = 0; i < badges.length; i++) {
-            var badge = badges[i];
-            var label = (badge.textContent || '').trim();
-            var isQuality = /^(?:4K(?:\s+(?:SDR|HDR|DV))?|2160p|1080p|720p|FHD|HD)$/i.test(label);
-            var selected = !chosen && isQuality && !badge.classList.contains('m-resolution--merged-hide');
-            if (selected) chosen = badge;
-            badge.classList.toggle('torrent-poster__quality', selected);
-            badge.classList.toggle('torrent-poster__basic', selected && /^(?:720p|1080p|FHD|HD)$/i.test(label));
-        }
+    var REL_NAMES = {bdremux:'BDRemux',remux:'Remux',bdrip:'BDRip',bluray:'Blu-ray','blu-ray':'Blu-ray',blueray:'Blu-ray','blue-ray':'Blu-ray','web-dl':'WEB-DL',webdl:'WEB-DL','web-dlrip':'WEB-DLRip',webrip:'WEBRip',hdrip:'HDRip',hdtvrip:'HDTVRip',hdtv:'HDTV',dvdrip:'DVDRip',tvrip:'TVRip',satrip:'SATRip',camrip:'CAMRip'};
+    var REL=/(?:^|[^a-z])(bdremux|remux|bdrip|blue?-?ray|web-?dl(?:rip)?|webrip|hdtvrip|hdrip|hdtv|dvdrip|tvrip|satrip|camrip)(?![a-z])/i;
+    function releaseName(title) {
+        var t=String(title||''), m=REL.exec(t), r=/(?:^|[^\d])(2160|1080|720|576|480)[pрi]/i.exec(t), sn=/(?:сезон[ыи]?|season|сезони)\s*:?\s*(\d+(?:\s*[-–]\s*\d+)?)|\bS(\d{1,2})(?:E\d+)?\b/i.exec(t), out=[];
+        if(m)out.push(REL_NAMES[m[1].toLowerCase()]||m[1]);
+        if(r)out.push(r[1]+'p');
+        if(/(?:^|[^a-z])(?:hevc|[hx]\.?265)(?![a-z0-9])/i.test(t))out.push('HEVC');
+        if(sn)out.push('Сезон '+String(sn[1]||+sn[2]).replace(/\s+/g,''));
+        return out.join(' · ')||t.split(/\s\/\s|\[/)[0].trim()||t;
     }
-
-    function scan() {
-        scheduled = false;
-        var activities = document.querySelectorAll('.activity--active');
-        for (var i = 0; i < activities.length; i++) {
-            var activity = activities[i];
-            var list = activity.querySelector('.torrent-list');
-            var explorer = list && list.closest('.explorer');
-            if (!explorer) continue;
-            explorer.classList.add('torrent-poster--explorer');
-
-            // Keep Lampa's original cover handler as the sole navigation action.
-            var cover = explorer.querySelector('.explorer-card__head-img.selector');
-            var title = explorer.querySelector('.explorer-card__title');
-            var jq = window.jQuery || window.$;
-            if (cover && title && jq && !title.torrentPosterTitleBound &&
-                !explorer.classList.contains('explorer--fullsize')) {
-                title.torrentPosterTitleBound = true;
-                title.classList.add('selector');
-                (function (element, original, $) {
-                    $(element).on('hover:enter', function () { $(original).trigger('hover:enter'); });
-                })(title, cover, jq);
-            }
-            var headerImage = activity.querySelector('.explorer-card__head-img img');
-            var posterUrl = headerImage && headerImage.getAttribute('src');
-            if (!posterUrl || /^data:|img_broken/i.test(posterUrl)) continue;
-            var items = activity.querySelectorAll('.torrent-list .torrent-item');
-            for (var j = 0; j < items.length; j++) updateItem(items[j], posterUrl);
+    function unique(values) {
+        var seen={}; return values.filter(function(x){x=String(x||'').trim();var key=x.toLocaleLowerCase().replace(/\s+/g,' ');if(!key||seen[key])return false;seen[key]=true;return true;});
+    }
+    function renderRow(element,item) {
+        if(!item||!item.length)return;
+        element=element||{};
+        var original=item.find('.torrent-item__ffprobe'), pills={resolution:[],audio:[],channels:[]};
+        original.children().each(function(){var m=/(?:^|\s)m-(\w+)/.exec(this.className), v=$(this).text().trim();if(m&&pills[m[1]]&&v)pills[m[1]].push(v);});
+        var txt=function(v,selector){v=v===undefined||v===null?'':String(v).trim();return v||item.find(selector).first().text().trim();};
+        var title=element.title||element.Title||item.find('.torrent-item__title').first().text(), audio=unique(pills.audio), quality=unique(pills.resolution), sub=audio.slice();
+        if(!audio.length&&String(title).indexOf(']')!==-1){var tail=String(title).split(']').pop().replace(/^[\s|,]+/,'').trim();if(tail)sub.push(tail);}
+        if(pills.channels.length)sub.push(pills.channels[0]);
+        if(/dolby\s*vision|(?:^|[^a-z])dv(?![a-z])/i.test(title)&&!quality.some(function(q){return /\bdv\b/i.test(q);}))quality.push('DV');
+        var date=txt(element.date,'.torrent-item__date'), tracker=txt(element.tracker||element.Tracker,'.torrent-item__tracker');
+        var seeds=parseInt(element.seeds!==undefined?element.seeds:element.Seeders,10)||0;
+        var row=item.children('.compact-row');
+        if(!row.length){row=$('<div class="compact-row"><div class="compact-left"><div class="compact-top"><span class="compact-name"></span></div><div class="compact-audio"></div><div class="compact-meta"></div></div><div class="compact-right"><div class="compact-size"></div><div class="compact-seeds"></div></div></div>');item.append(row);}
+        var top=row.find('.compact-top'); top.children('.compact-quality').remove();
+        quality.forEach(function(q){$('<span class="compact-quality"></span>').toggleClass('compact-quality--hi',/^(4K|HDR|DV)/i.test(q)).text(q).insertBefore(top.find('.compact-name'));});
+        row.find('.compact-name').text(releaseName(title));row.find('.compact-audio').text(sub.join(' · '));
+        row.find('.compact-meta').text([date,tracker].filter(Boolean).join(' · '));
+        row.find('.compact-size').text(txt(element.size||element.Size,'.torrent-item__size'));
+        row.find('.compact-seeds').text('↑ '+seeds).toggleClass('compact-seeds--none',!seeds);
+        item.children('.torrent-item__viewed').appendTo(top); item.addClass('compact-ready');
+        if(original.length&&window.MutationObserver&&!item[0].compactObserver){var pending=false;item[0].compactObserver=new MutationObserver(function(){if(pending)return;pending=true;setTimeout(function(){pending=false;renderRow(element,item);},0);});item[0].compactObserver.observe(original[0],{childList:true,subtree:true,characterData:true});}
+    }
+    var chips=[{key:'quality',val:'4k',label:'4K'},{key:'quality',val:'1080p',label:'1080p'},{key:'lang',uk:true,label:'UKR'}];
+    function component(){try{var a=Lampa.Activity.active();return a&&a.component==='torrents'&&a.activity&&a.activity.component;}catch(e){return null;}}
+    function filterData(comp){var data=comp.getFilterData();if(typeof data==='string'){try{data=JSON.parse(data||'{}');}catch(e){data={};}}return data&&typeof data==='object'?data:{};}
+    function chipValue(c){return c.uk?Lampa.Lang.translate('filter_lang_uk'):c.val;}
+    function fit(){var sc=$('.activity--active.torrent-compact .explorer__files-body > .scroll')[0];if(sc){var room=Math.floor(window.innerHeight-sc.getBoundingClientRect().top);if(room>100)sc.style.maxHeight=room+'px';}}
+    function updateChips(){
+        var comp=component();if(!comp||['getFilterData','setFilterData','buildFilterd','applyFilter','start'].some(function(k){return typeof comp[k]!=='function';}))return;
+        var line=$('.activity--active .torrent-filter');if(!line.length)return;
+        line.closest('.activity').addClass('torrent-compact');
+        if(!line.find('.compact-chip').length){var anchor=line.find('.filter--filter'),made=[];if(!anchor.length)return;
+            chips.slice().reverse().forEach(function(c){var b=$('<div class="simple-button selector compact-chip"></div>').text(c.label);b.on('hover:enter',function(){var cmp=component();if(!cmp)return;var data=filterData(cmp),v=chipValue(c),list=Array.isArray(data[c.key])?data[c.key].slice():[],i=list.indexOf(v);if(i>=0)list.splice(i,1);else list.push(v);data[c.key]=list;cmp.setFilterData(data);cmp.buildFilterd();cmp.applyFilter();updateChips();cmp.start();try{Lampa.Controller.collectionFocus(this,line);}catch(e){}});anchor.after(b);made.push(b[0]);});
+            var ctl=Lampa.Controller.enabled();if(made.length&&ctl&&ctl.name==='content')try{Lampa.Controller.collectionAppend(made);}catch(e){}
         }
+        var data=filterData(comp);line.find('.compact-chip').each(function(i){var c=chips[i],v=data[c.key];$(this).toggleClass('compact-chip--on',Array.isArray(v)&&v.indexOf(chipValue(c))>=0);});
+        line.find('.filter--search').toggleClass('compact-has-query',!!line.find('.filter--search>div').text().trim());fit();
     }
-    function schedule() {
-        if (scheduled) return;
-        scheduled = true;
-        (window.requestAnimationFrame || window.setTimeout)(scan);
+    var timer=0,viewedObserver;
+    function schedule(){if(!timer)timer=setTimeout(function(){timer=0;try{updateChips();}catch(e){}},0);}
+    function start(){
+        Lampa.Listener.follow('activity',function(e){if(e.type==='init'&&e.component==='torrents'&&e.object&&e.object.activity){e.object.activity.render().addClass('torrent-compact');schedule();}});
+        Lampa.Listener.follow('torrent',function(e){
+            if(e.type==='render'){if(e.item&&e.item.length)e.item.closest('.activity').addClass('torrent-compact');renderRow(e.element,e.item);schedule();}
+            if((e.type==='onenter'||e.type==='onlong')&&e.item&&e.item.length){if(viewedObserver)viewedObserver.disconnect();if(window.MutationObserver){viewedObserver=new MutationObserver(function(){e.item.children('.torrent-item__viewed').appendTo(e.item.find('.compact-top').first());});viewedObserver.observe(e.item[0],{childList:true});}}
+            if(e.type==='onlong'&&e.menu&&e.element&&e.element.Title){var title=String(e.element.Title).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/\$/g,'&#36;');e.menu.unshift({title:title,subtitle:'Полное название'});}
+        });
+        Lampa.Listener.follow('resize_end',fit);schedule();
     }
-    function start() {
-        if (window.MutationObserver) {
-            new MutationObserver(function (changes) {
-                for (var i = 0; i < changes.length; i++) {
-                    var node = changes[i].target;
-                    if (node.nodeType !== 1) node = node.parentNode;
-                    if (!node || !node.closest) continue;
-                    if (changes[i].type === 'childList' ||
-                        node.matches('.activity, .m-resolution, .explorer-card__head-img img')) {
-                        schedule();
-                        return;
-                    }
-                }
-            }).observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['class','src']});
-        }
-        schedule();
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-    else start();
+    if(window.appready)start();else Lampa.Listener.follow('app',function(e){if(e.type==='ready')start();});
 })();
