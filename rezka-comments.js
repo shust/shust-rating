@@ -16,8 +16,15 @@
         });
     }
     function norm(s) { return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim(); }
+    function titleMatches(candidate, titles) {
+        var variants = String(candidate || '').split(/\s*\/\s*/).map(norm);
+        return titles.some(function (title) { return variants.indexOf(norm(title)) !== -1; });
+    }
     function search(movie) {
-        var title = movie.title || movie.name || movie.original_title || movie.original_name;
+        var titles = [movie.title, movie.name, movie.original_title, movie.original_name].filter(function (title, i, all) {
+            return title && all.indexOf(title) === i;
+        });
+        var title = titles[0];
         var year = String(movie.release_date || movie.first_air_date || '').slice(0, 4);
         var tv = !!(movie.first_air_date || movie.media_type === 'tv');
         if (!title) return Promise.reject(new Error('Нет названия'));
@@ -28,7 +35,7 @@
                 var info = n.querySelector('.b-content__inline_item-link div');
                 var path = n.getAttribute('data-url') || (link && link.getAttribute('href')) || '';
                 var matchType = tv ? /\/(series|animation)\//.test(path) : /\/(films|cartoons|animation)\//.test(path);
-                return link && norm(link.textContent) === norm(title) && (!year || (info && info.textContent.indexOf(year) !== -1)) && matchType;
+                return link && titleMatches(link.textContent, titles) && (!year || (info && info.textContent.indexOf(year) !== -1)) && matchType;
             });
             if (options.length !== 1) throw new Error('Не удалось однозначно найти фильм или сериал');
             var n = options[0];
@@ -69,7 +76,13 @@
                     var content = document.createElement('span');
                     Array.prototype.forEach.call(n.childNodes, function (child) { copy(child, content); });
                     hidden.className += ' selector';
-                    $(hidden).on('hover:enter click', function (e) { e.stopPropagation(); hidden.replaceWith(content); });
+                    $(hidden).on('hover:enter click', function (e) {
+                        e.stopPropagation();
+                        if (!hidden.classList.contains('shust-rezka-spoiler')) return;
+                        hidden.textContent = '';
+                        hidden.appendChild(content);
+                        hidden.classList.remove('shust-rezka-spoiler');
+                    });
                 }
                 out.appendChild(hidden); return;
             }
@@ -81,9 +94,10 @@
         Array.prototype.forEach.call(parsed.body.firstChild.childNodes, function (n) { copy(n, target); });
     }
     function card(comment, full) {
-        var root = $('<div class="full-review selector layer--visible"><div class="full-review__text"></div><div class="full-review__footer"><div class="full-review__user"><div class="full-review__user-email"></div></div><div class="full-review__like"><div class="full-review__like-icon"><svg><use xlink:href="#sprite-like"></use></svg></div><div class="full-review__like-counter"></div></div></div></div>');
+        var root = $('<div class="full-review shust-rezka-review selector layer--visible"><div class="full-review__text"></div><div class="full-review__footer"><div class="full-review__user"><div class="shust-rezka-avatar" aria-hidden="true"></div><div class="full-review__user-email"></div></div><div class="full-review__like"><div class="full-review__like-icon"><svg><use xlink:href="#sprite-like"></use></svg></div><div class="full-review__like-counter"></div></div></div></div>');
         if (full) root.addClass('type--vertical full-review--full-text');
         safeText(comment.content, root.find('.full-review__text')[0], full);
+        root.find('.shust-rezka-avatar').text((comment.name.trim().charAt(0) || '?').toUpperCase());
         root.find('.full-review__user-email').text(comment.name);
         root.find('.full-review__like-counter').text(comment.likes);
         return root;
@@ -112,7 +126,7 @@
             }
             return body;
         }
-        Lampa.Modal.open({title: 'Комментарии HDRezka', html: render(), size: 'large', mask: true,
+        Lampa.Modal.open({title: 'Комментарии HDRezka', html: render(), size: 'medium', mask: true,
             onBack: function () { closed = true; Lampa.Modal.close(); Lampa.Controller.toggle(previous); }});
     }
     function decorate(line, state) {
@@ -135,7 +149,7 @@
         redraw();
     }
     var css = document.createElement('style');
-    css.textContent = '.shust-rezka-spoiler{display:inline-block;background:#555;color:#fff;border-radius:.3em;padding:0 .4em;cursor:pointer}.shust-rezka-modal .full-review__text{-webkit-line-clamp:unset;display:block;white-space:pre-wrap}.shust-rezka-modal .full-review{margin-bottom:1em}.shust-rezka-modal .full-review__user-email{max-width:none}';
+    css.textContent = '.shust-rezka-review .full-review__text{margin-bottom:.8em}.shust-rezka-avatar{width:2em;height:2em;flex:0 0 2em;margin-right:1em;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#555;color:#fff;font-weight:600}.shust-rezka-spoiler{display:inline-block;background:#555;color:#fff;border-radius:.3em;padding:0 .4em;cursor:pointer}.shust-rezka-spoiler.focus{background:#fff;color:#000;outline:2px solid #888}.shust-rezka-modal .full-review__text{-webkit-line-clamp:unset;display:block;white-space:pre-wrap}.shust-rezka-modal .full-review{margin-bottom:1em}.shust-rezka-modal .full-review__user-email{max-width:none}';
     document.head.appendChild(css);
     Lampa.Listener.follow('full', function (e) {
         if (e.type === 'start') {
