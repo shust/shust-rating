@@ -268,6 +268,9 @@
             var label = match[1] === 'СТ' ? 'Субтитры' : match[1];
             if (result.indexOf(label) < 0) result.push(label);
         }
+        if (/(?:^|[^a-zа-яё0-9])subs?(?:titles?)?(?=$|[^a-zа-яё0-9])/i.test(String(title || '')) && result.indexOf('Субтитры') < 0) {
+            result.push('Субтитры');
+        }
         return result;
     }
 
