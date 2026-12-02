@@ -28,7 +28,7 @@
         '.torrent-compact .watched-history{display:flex;align-items:center;color:rgba(235,235,245,.7)}',
         '.torrent-compact .watched-history__icon{width:1.3em;height:1.3em;margin-right:.7em;opacity:.7}',
         '.torrent-compact .watched-history__icon svg{width:100%;height:100%}',
-        '.torrent-compact .watched-history__body{align-items:center;padding-top:0;padding-left: 0em;}',
+        '.torrent-compact .watched-history__body{font-size: 1.1em;margin-top: -0.1em;font-weight: 500;align-items:center;padding-top:0;padding-left: 0em;}',
         '.torrent-compact .watched-history__body>span+span:before{content:"·";}',
         '.torrent-compact .watched-history__icon{display:flex;align-items:center;justify-content:center}',
         '.torrent-compact .watched-history__icon>svg{width:100%!important;height:100%!important}',
