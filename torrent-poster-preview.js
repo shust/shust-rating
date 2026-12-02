@@ -65,8 +65,6 @@
     var REL=/(?:^|[^a-z])(bdremux|remux|bdrip|blue?-?ray|web-?dl(?:rip)?|webrip|hdtvrip|hdrip|hdtv|dvdrip|tvrip|satrip|camrip)(?![a-z])/i;
     function seasonInfo(title) {
         var text = String(title || '').replace(/[‐‑‒–—−]/g, '-');
-        var tvPart = /\[(?:tv|тв)\s*[- ]\s*(\d{1,2})\s*[,;]\s*(?:часть|part)\s*(\d{1,2})\s*\]/i.exec(text);
-        if (tvPart) text = text.replace(tvPart[0], ' Сезон ' + Number(tvPart[1]) + ' ');
         var compact = /(?:^|[^a-zа-яё0-9])s(\d{1,2})[\s._-]*e(?=\d)/i.exec(text) ||
             /(?:^|[^a-zа-яё0-9])(?:s)?(\d{1,2})\s*[xх×]\s*(?=\d{1,3}(?![a-zа-яё0-9]))/i.exec(text);
         var number = '(\\d{1,2})(?:\\s*-\\s*s?(\\d{1,2}))?';
@@ -87,7 +85,6 @@
 
         var label = 'Сезон ' + Number(season[1]);
         if (season[2]) label += '-' + Number(season[2]);
-        if (tvPart && Number(tvPart[1]) === Number(season[1])) label += ' · Часть ' + Number(tvPart[2]);
         var tail = text.slice(season.index + season[0].length);
         var episodeNumbers = '(\\d{1,3})(?:\\s*(?:-|по\\s+|to\\s+)(?:\\s*(?:s\\d{1,2}[\\s._-]*e|\\d{1,2}\\s*[xх×]\\s*|e))?\\s*(\\d{1,3}))?(?![\\da-df-zа-яё])';
         var episodes = compact && new RegExp('^' + episodeNumbers, 'i').exec(tail);
@@ -127,7 +124,7 @@
             rest = rest.slice(next[0].length);
         }
         var total = new RegExp('^\\s*(?:' + episodeWord + '\\s*)?(?:из|of|/)\\s*(\\d{1,3})(?![a-zа-яё0-9])', 'i').exec(rest);
-        if (singleEpisode && !(tvPart && total)) description += /выпуск/i.test(episodes[0] + rest.slice(0, 20)) ? ' выпуск' : ' серия';
+        if (singleEpisode) description += /выпуск/i.test(episodes[0] + rest.slice(0, 20)) ? ' выпуск' : ' серия';
         if (total && Number(total[1]) >= Math.max(firstEpisode, lastEpisode)) description += ' из ' + Number(total[1]);
         return label + ' (' + description + ')';
     }
@@ -139,6 +136,14 @@
         var first = Number(match[1]), last = match[2] ? Number(match[2]) : first;
         var label = first === last ? 'Выпуск ' + first : 'Выпуски ' + first + '-' + last;
         if (match[3] && Number(match[3]) >= Math.max(first, last)) label += ' из ' + Number(match[3]);
+        return label;
+    }
+    function tvPartInfo(title) {
+        var text = String(title || '');
+        var match = /\[((?:tv|тв)\s*[- ]\s*\d{1,2})\s*[,;]\s*(?:часть|part)\s*(\d{1,2})\s*\]\s*(?:\(\s*(\d{1,3})\s*(?:из|of|\/)\s*(\d{1,3})\s*\))?/i.exec(text);
+        if (!match) return '';
+        var label = match[1].toUpperCase().replace(/\s*[- ]\s*/, '-') + ' · Часть ' + Number(match[2]);
+        if (match[3] && Number(match[4]) >= Number(match[3])) label += ' (' + Number(match[3]) + ' из ' + Number(match[4]) + ')';
         return label;
     }
     function specialEpisode(title) {
@@ -156,7 +161,7 @@
         var special = specialEpisode(t);
         if(special) out.push(special);
         else if(season) out.push(season);
-        else if(isSeries) { var issue = releaseIssueInfo(t); if(issue) out.push(issue); }
+        else if(isSeries) { var detail = tvPartInfo(t) || releaseIssueInfo(t); if(detail) out.push(detail); }
         if(m)out.push(REL_NAMES[m[1].toLowerCase()]||m[1]);
         if(r)out.push(r[1]+'p');
         if(/(?:^|[^a-z])(?:hevc|[hx]\.?265)(?![a-z0-9])/i.test(t))out.push('HEVC');
