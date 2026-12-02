@@ -229,6 +229,17 @@
         return unique(filtered);
     }
 
+    function translationCodes(title) {
+        var result = [];
+        var codes = /(?:^|[^A-Za-zА-Яа-яЁё0-9])(?:(?:\d+\s*[xх×]\s*)?)(СТ|ПМ|ПД|ПО|ДБ|ДД|АП|АО|ЛМ|ЛД|ЛО|ОЗ|ДЗ|МЗ|РУ|БП|ТК)(?=$|[^A-Za-zА-Яа-яЁё0-9])/g;
+        var match;
+        while ((match = codes.exec(String(title || '')))) {
+            var label = match[1] === 'СТ' ? 'Субтитры' : match[1];
+            if (result.indexOf(label) < 0) result.push(label);
+        }
+        return result;
+    }
+
     function renderRow(element,item) {
         if(!item||!item.length)return;
         element=element||{};
@@ -257,7 +268,10 @@
             if(hasHDR||hasDV){quality=quality.filter(function(q){return !/^(?:4K|2160p|HDR(?:10\+?)?|DV|4K\s*(?:HDR|DV))$/i.test(q);}); if(hasDV)quality.unshift('4K DV'); else if(hasHDR)quality.unshift('4K HDR');}
         }
         var date=txt(element.date,'.torrent-item__date'), tracker=txt(element.tracker||element.Tracker,'.torrent-item__tracker');
-        if(!sub.length && tracker) sub.push(tracker);
+        if(!sub.length) {
+            sub = translationCodes(title);
+            if(tracker) sub.push(tracker);
+        }
         var seeds=parseInt(element.seeds!==undefined?element.seeds:element.Seeders,10)||0;
         var row=item.children('.compact-row');
         if(!row.length){row=$('<div class="compact-row"><div class="compact-left"><div class="compact-top"><span class="compact-name"></span></div><div class="compact-audio"></div><div class="compact-meta"></div></div><div class="compact-right"><div class="compact-size"></div><div class="compact-seeds"></div></div></div>');item.append(row);}
