@@ -126,9 +126,21 @@
         if (total && Number(total[1]) >= Math.max(firstEpisode, lastEpisode)) description += ' из ' + Number(total[1]);
         return label + ' (' + description + ')';
     }
+    function specialEpisode(title) {
+        var text = String(title || '');
+        var match = /(?:^|[\s\/[\](])(?:спец(?:иальный)?[\s._-]*(?:эпизод|выпуск|серия)|дополнительн(?:ые|ый|ое)[\s._-]*(?:материалы|выпуск|эпизод)|дополнени[ея]|special[\s._-]*(?:episode|feature)|bonus[\s._-]*(?:episode|feature))(?=$|[\s:;\-\/[\]()])/i.exec(text);
+        if (!match) return '';
+        var tail = text.slice(match.index + match[0].length).replace(/^[\s:;\-–—]+/, '');
+        var name = tail.split(/\s*\/\s*|\s*\[|\s*\(|\s*\|/)[0].trim();
+        if (/^(?:WEB[\s.-]?(?:DL|Rip)|BDRip|Blu[\s.-]?ray|\d{4}(?:p|$))/i.test(name)) name = '';
+        return 'Спецэпизод' + (name ? ': ' + name : '');
+    }
+
     function releaseName(title) {
         var t=String(title||''), m=REL.exec(t), r=/(?:^|[^\d])(2160|1080|720|576|480)[pрi]/i.exec(t), out=[], season=seasonInfo(t);
-        if(season)out.push(season);
+        var special = specialEpisode(t);
+        if(special) out.push(special);
+        else if(season) out.push(season);
         if(m)out.push(REL_NAMES[m[1].toLowerCase()]||m[1]);
         if(r)out.push(r[1]+'p');
         if(/(?:^|[^a-z])(?:hevc|[hx]\.?265)(?![a-z0-9])/i.test(t))out.push('HEVC');
