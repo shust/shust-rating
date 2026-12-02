@@ -115,41 +115,71 @@
     }
     function modal(state, index, revealFirst) {
         var previous = Lampa.Controller.enabled().name;
-        var shown = index == null ? Math.min(PAGE_SIZE, state.comments.length) : index + 1;
-        var start = index == null ? 0 : index;
+        var start = index == null ? Math.min(PAGE_SIZE, state.comments.length) : index;
+        var shown = index == null ? Math.min(start + PAGE_SIZE, state.comments.length) : index + 1;
         var closed = false;
-        function render() {
-            var body = $('<div class="shust-rezka-modal"></div>');
-            state.comments.slice(start, shown).forEach(function (c, i) {
+        var body = $('<div class="shust-rezka-modal"></div>');
+        var more = $('<div class="full-review selector type--vertical">Ещё комментарии</div>');
+        function hasMore() { return shown < state.comments.length || state.next; }
+        function appendComments(focusNew) {
+            var end = Math.min(shown + PAGE_SIZE, state.comments.length);
+            var added = $();
+            state.comments.slice(shown, end).forEach(function (c) {
                 var item = card(c, true);
-                if (revealFirst && i === 0) revealSpoilers(item);
-                body.append(item);
+                more.before(item);
+                added = added.add(item);
             });
-            revealFirst = false;
-            if (shown < state.comments.length || state.next) {
-                var more = $('<div class="full-review selector type--vertical">Ещё комментарии</div>');
-                more.on('hover:enter click', function () {
-                    if (state.loading) return;
-                    if (shown < state.comments.length) { shown = Math.min(shown + PAGE_SIZE, state.comments.length); Lampa.Modal.update(render()); return; }
-                    state.loading = true;
-                    fetchPage(state, state.page + 1).then(function (result) {
-                        state.page++; state.next = result.next; state.comments = state.comments.concat(result.comments);
-                        shown = Math.min(shown + PAGE_SIZE, state.comments.length); state.loading = false;
-                        if (!closed) Lampa.Modal.update(render());
-                    }).catch(function () { state.loading = false; Lampa.Noty.show('Не удалось загрузить комментарии'); });
+            shown = end;
+            if (!hasMore()) more.remove();
+            else more.text('Ещё комментарии');
+            if (focusNew && added.length) {
+                // Modal.bind only knows selectors present when it was opened.
+                added.add(added.find('.selector')).on('hover:focus', function (e) {
+                    Lampa.Modal.scroll().update($(e.target));
                 });
-                body.append(more);
+                Lampa.Controller.collectionSet(Lampa.Modal.render());
+                Lampa.Controller.collectionFocus(added[0], Lampa.Modal.render());
             }
-            return body;
+            else if (focusNew && !hasMore()) {
+                var last = body.find('.shust-rezka-review').last();
+                if (!last.length) { last = $('<div class="full-review selector type--vertical">Больше комментариев нет</div>'); body.append(last); }
+                Lampa.Controller.collectionSet(Lampa.Modal.render());
+                Lampa.Controller.collectionFocus(last[0], Lampa.Modal.render());
+            }
         }
-        Lampa.Modal.open({title: 'Комментарии HDRezka', html: render(), size: 'medium', mask: true,
+        function loadMore() {
+            if (state.loading) return;
+            if (shown < state.comments.length) { appendComments(true); return; }
+            if (!state.next) return;
+            state.loading = true;
+            more.text('Загрузка комментариев…');
+            fetchPage(state, state.page + 1).then(function (result) {
+                state.page++; state.next = result.next; state.comments = state.comments.concat(result.comments);
+                state.loading = false;
+                if (!closed) appendComments(true);
+            }).catch(function () {
+                state.loading = false;
+                if (!closed) { more.text('Ещё комментарии'); Lampa.Noty.show('Не удалось загрузить комментарии'); }
+            });
+        }
+        state.comments.slice(start, shown).forEach(function (c, i) {
+            var item = card(c, true);
+            if (revealFirst && i === 0) revealSpoilers(item);
+            body.append(item);
+        });
+        if (hasMore()) {
+            more.on('hover:enter click', loadMore);
+            body.append(more);
+        }
+        Lampa.Modal.open({title: 'Комментарии HDRezka', html: body, size: 'medium', mask: true,
             onBack: function () { closed = true; Lampa.Modal.close(); Lampa.Controller.toggle(previous); }});
+        if (start === shown && state.next) loadMore();
     }
     function decorate(line, state) {
         function updateItem(item, index) {
             var old = item.render(true), node;
             if (state.comments[index] && index < PAGE_SIZE) node = card(state.comments[index], false);
-            else if (index === PAGE_SIZE && state.comments.length) node = $('<div class="full-review full-review-all selector layer--visible"><div class="full-review-all__text">Ещё</div></div>');
+            else if (index === PAGE_SIZE && (state.comments.length > PAGE_SIZE || state.next)) node = $('<div class="full-review full-review-all selector layer--visible"><div class="full-review-all__text">Ещё</div></div>');
             else if (index === 0) node = $('<div class="full-review selector layer--visible"></div>').text(state.error || 'Загрузка комментариев HDRezka…');
             else node = $('<div class="full-review selector layer--visible" style="display:none"></div>');
             var el = node[0];
