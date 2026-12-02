@@ -238,7 +238,7 @@
         var title=element.title||element.Title||item.find('.torrent-item__title').first().text();
         var activity=Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
         var movie=activity && (activity.movie || activity.card);
-        var isSeries=!!(activity && activity.method === 'tv' || movie && (movie.number_of_seasons || movie.name || movie.original_name));
+        var isSeries=!!(activity && activity.method === 'tv' || movie && (movie.number_of_seasons || movie.name || movie.original_name) || seasonInfo(title));
         var audio=uniqueAudio(pills.audio), quality=unique(pills.resolution), sub=displayVoices(audio, isSeries);
         if(/dolby\s*vision|(?:^|[^a-z])dv(?![a-z])/i.test(title)&&!quality.some(function(q){return /\bdv\b/i.test(q);}))quality.push('DV');
         var has4k=quality.some(function(q){return /^(?:4K|2160p)/i.test(q);}) || /(?:\b4k\b|2160p)/i.test(title);
@@ -248,7 +248,10 @@
             if(hasHDR||hasDV){quality=quality.filter(function(q){return !/^(?:4K|2160p|HDR(?:10\+?)?|DV|4K\s*(?:HDR|DV))$/i.test(q);}); if(hasDV)quality.unshift('4K DV'); else if(hasHDR)quality.unshift('4K HDR');}
         }
         var date=txt(element.date,'.torrent-item__date'), tracker=txt(element.tracker||element.Tracker,'.torrent-item__tracker');
-        if(!sub.length && tracker) sub.push(tracker);
+        if(!sub.length && tracker) {
+            var fallbackTrackers = displayVoices(tracker.split(/\s*[,;|]\s*/), isSeries);
+            if(fallbackTrackers.length) sub.push(fallbackTrackers.join(', '));
+        }
         var seeds=parseInt(element.seeds!==undefined?element.seeds:element.Seeders,10)||0;
         var row=item.children('.compact-row');
         if(!row.length){row=$('<div class="compact-row"><div class="compact-left"><div class="compact-top"><span class="compact-name"></span></div><div class="compact-audio"></div><div class="compact-meta"></div></div><div class="compact-right"><div class="compact-size"></div><div class="compact-seeds"></div></div></div>');item.append(row);}
