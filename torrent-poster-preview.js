@@ -184,8 +184,8 @@
     }
 
     var audioVisibilityChanges = [];
-    function updateAudioVisibility(item, streams) {
-        var hidden = shouldHideUkrainianAudio(streams);
+    function updateAudioVisibility(item, streams, excludedStudio) {
+        var hidden = excludedStudio || shouldHideUkrainianAudio(streams);
         if (item.hasClass('compact-ukr-hidden') === hidden) return;
         item.toggleClass('compact-ukr-hidden', hidden).toggleClass('selector', !hidden);
         audioVisibilityChanges.push(item[0]);
@@ -217,12 +217,12 @@
         }
     }
 
+    function isExcludedStudio(value){var key=String(value||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');return /(?:ultrad(?:o|0)x|ультрадокс|ултрадокс|leproduction|лепродакшн|лепродакшен)/i.test(key);}
+
     function displayVoices(values, isSeries) {
         var filtered = values.map(function(value){return String(value || '').trim();}).filter(function(value){
             if (/^(?:eng|en|english|английский)(?:\s*[-–—:]|$)/i.test(value)) return false;
             if (/^[57][.,]1$/.test(value)) return false;
-            var key = value.toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]/g, '');
-            if (isSeries && /(?:ultrad(?:o|0)x|ультрадокс|ултрадокс|leproduction|лепродакшн|лепродакшен)/i.test(key)) return false;
             return true;
         }).map(function(value){return value.replace(/^rus\s*[-–—:]\s*(?=\S)/i, '');});
         return unique(filtered);
@@ -231,7 +231,6 @@
     function renderRow(element,item) {
         if(!item||!item.length)return;
         element=element||{};
-        updateAudioVisibility(item, element.ffprobe);
         var original=item.find('.torrent-item__ffprobe'), pills={resolution:[],audio:[],channels:[]};
         original.children().each(function(){var m=/(?:^|\s)m-(\w+)/.exec(this.className), v=$(this).text().trim();if(m&&pills[m[1]]&&v)pills[m[1]].push(v);});
         var txt=function(v,selector){v=v===undefined||v===null?'':String(v).trim();return v||item.find(selector).first().text().trim();};
@@ -240,6 +239,15 @@
         var movie=activity && (activity.movie || activity.card);
         var isSeries=!!(activity && activity.method === 'tv' || movie && (movie.number_of_seasons || movie.name || movie.original_name) || seasonInfo(title));
         var audio=uniqueAudio(pills.audio), quality=unique(pills.resolution), sub=displayVoices(audio, isSeries);
+        var studioNames = pills.audio.concat([title, element.tracker, element.Tracker,
+            item.find('.torrent-item__tracker').first().text()]);
+        if (element.info && Array.isArray(element.info.voices)) studioNames = studioNames.concat(element.info.voices);
+        if (Array.isArray(element.ffprobe)) element.ffprobe.forEach(function(stream) {
+            if (stream && stream.codec_type === 'audio' && stream.tags) {
+                studioNames.push(stream.tags.title, stream.tags.handler_name);
+            }
+        });
+        updateAudioVisibility(item, element.ffprobe, isSeries && studioNames.some(isExcludedStudio));
         if(/dolby\s*vision|(?:^|[^a-z])dv(?![a-z])/i.test(title)&&!quality.some(function(q){return /\bdv\b/i.test(q);}))quality.push('DV');
         var has4k=quality.some(function(q){return /^(?:4K|2160p)/i.test(q);}) || /(?:\b4k\b|2160p)/i.test(title);
         if(has4k){
@@ -248,10 +256,7 @@
             if(hasHDR||hasDV){quality=quality.filter(function(q){return !/^(?:4K|2160p|HDR(?:10\+?)?|DV|4K\s*(?:HDR|DV))$/i.test(q);}); if(hasDV)quality.unshift('4K DV'); else if(hasHDR)quality.unshift('4K HDR');}
         }
         var date=txt(element.date,'.torrent-item__date'), tracker=txt(element.tracker||element.Tracker,'.torrent-item__tracker');
-        if(!sub.length && tracker) {
-            var fallbackTrackers = displayVoices(tracker.split(/\s*[,;|]\s*/), isSeries);
-            if(fallbackTrackers.length) sub.push(fallbackTrackers.join(', '));
-        }
+        if(!sub.length && tracker) sub.push(tracker);
         var seeds=parseInt(element.seeds!==undefined?element.seeds:element.Seeders,10)||0;
         var row=item.children('.compact-row');
         if(!row.length){row=$('<div class="compact-row"><div class="compact-left"><div class="compact-top"><span class="compact-name"></span></div><div class="compact-audio"></div><div class="compact-meta"></div></div><div class="compact-right"><div class="compact-size"></div><div class="compact-seeds"></div></div></div>');item.append(row);}
