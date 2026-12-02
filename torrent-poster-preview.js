@@ -197,6 +197,23 @@
     }
 
     var audioVisibilityChanges = [];
+    function titleUkrainianOnly(title, streams, audio) {
+        if (Array.isArray(streams) && streams.some(function(stream){return stream && stream.codec_type === 'audio';})) return false;
+        if (audio.some(function(value){return !/^(?:ukr|uk|eng|en)(?:\s*[-–—:]|$)/i.test(String(value || '').trim());})) return false;
+        var text = String(title || '').split(/(?:\||\[|\s)\s*(?:subtitles?|subs?|субтитры|субтитри)\b/i)[0];
+        var groups = /(?:^|[^a-zа-яё0-9])((?:\d+\s*[xх×]\s*)?[a-z]{2,3}(?:\s*[/+,]\s*(?:\d+\s*[xх×]\s*)?[a-z]{2,3})+|\d+\s*[xх×]\s*(?:ukr|uk))(?![a-zа-яё0-9])/gi;
+        var found = false, match;
+        while ((match = groups.exec(text))) {
+            var parts = match[1].split(/\s*[/+,]\s*/);
+            var languages = parts.map(function(part){return part.replace(/^\d+\s*[xх×]\s*/i, '').toLowerCase();});
+            if (languages.indexOf('ukr') < 0 && languages.indexOf('uk') < 0) continue;
+            if (languages.some(function(lang){return !/^(?:ukr|uk|eng|en)$/.test(lang);})) return false;
+            found = true;
+        }
+        if (!found) return false;
+        return !/(?:^|[^a-zа-яё0-9])(?:\d+\s*[xх×]\s*)?(?:rus|ru|bel|blr|be)(?![a-zа-яё0-9])/i.test(text);
+    }
+
     function updateAudioVisibility(item, streams, excludedStudio) {
         var hidden = excludedStudio || shouldHideUkrainianAudio(streams);
         if (item.hasClass('compact-ukr-hidden') === hidden) return;
@@ -271,7 +288,7 @@
                 studioNames.push(stream.tags.title, stream.tags.handler_name);
             }
         });
-        updateAudioVisibility(item, element.ffprobe, isSeries && studioNames.some(isExcludedStudio));
+        updateAudioVisibility(item, element.ffprobe, (isSeries && studioNames.some(isExcludedStudio)) || titleUkrainianOnly(title, element.ffprobe, pills.audio));
         if(/dolby\s*vision|(?:^|[^a-z])dv(?![a-z])/i.test(title)&&!quality.some(function(q){return /\bdv\b/i.test(q);}))quality.push('DV');
         var has4k=quality.some(function(q){return /^(?:4K|2160p)/i.test(q);}) || /(?:\b4k\b|2160p)/i.test(title);
         if(has4k){
