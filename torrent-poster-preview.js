@@ -142,7 +142,7 @@
         var text = String(title || '');
         var match = /\[((?:tv|тв)\s*[- ]\s*\d{1,2})\s*[,;]\s*(?:часть|part)\s*(\d{1,2})\s*\]\s*(?:\(\s*(\d{1,3})\s*(?:из|of|\/)\s*(\d{1,3})\s*\))?/i.exec(text);
         if (!match) return '';
-        var label = match[1].toUpperCase().replace(/\s*[- ]\s*/, '-') + ' · Часть ' + Number(match[2]);
+        var label = 'Часть ' + Number(match[2]);
         if (match[3] && Number(match[4]) >= Number(match[3])) label += ' (' + Number(match[3]) + ' из ' + Number(match[4]) + ')';
         return label;
     }
