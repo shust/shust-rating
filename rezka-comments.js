@@ -93,23 +93,39 @@
         }
         Array.prototype.forEach.call(parsed.body.firstChild.childNodes, function (n) { copy(n, target); });
     }
+    function revealSpoilers(root) {
+        root.find('.shust-rezka-spoiler.selector').each(function () {
+            $(this).trigger('hover:enter');
+        });
+    }
     function card(comment, full) {
         var root = $('<div class="full-review shust-rezka-review selector layer--visible"><div class="full-review__text"></div><div class="full-review__footer"><div class="full-review__user"><div class="shust-rezka-avatar" aria-hidden="true"></div><div class="full-review__user-email"></div></div><div class="full-review__like"><div class="full-review__like-icon"><svg><use xlink:href="#sprite-like"></use></svg></div><div class="full-review__like-counter"></div></div></div></div>');
         if (full) root.addClass('type--vertical full-review--full-text');
         safeText(comment.content, root.find('.full-review__text')[0], full);
+        if (full && root.find('.shust-rezka-spoiler').length) {
+            root.on('hover:long', function (e) {
+                e.stopPropagation();
+                revealSpoilers(root);
+            });
+        }
         root.find('.shust-rezka-avatar').text((comment.name.trim().charAt(0) || '?').toUpperCase());
         root.find('.full-review__user-email').text(comment.name);
         root.find('.full-review__like-counter').text(comment.likes);
         return root;
     }
-    function modal(state, index) {
+    function modal(state, index, revealFirst) {
         var previous = Lampa.Controller.enabled().name;
         var shown = index == null ? Math.min(PAGE_SIZE, state.comments.length) : index + 1;
         var start = index == null ? 0 : index;
         var closed = false;
         function render() {
             var body = $('<div class="shust-rezka-modal"></div>');
-            state.comments.slice(start, shown).forEach(function (c) { body.append(card(c, true)); });
+            state.comments.slice(start, shown).forEach(function (c, i) {
+                var item = card(c, true);
+                if (revealFirst && i === 0) revealSpoilers(item);
+                body.append(item);
+            });
+            revealFirst = false;
             if (shown < state.comments.length || state.next) {
                 var more = $('<div class="full-review selector type--vertical">Ещё комментарии</div>');
                 more.on('hover:enter click', function () {
@@ -142,6 +158,10 @@
             node.on('hover:focus hover:touch', function () { line.last = el; line.active = line.items.indexOf(item); line.scroll.update(el, true); line.emit('active', item); });
             node.on('visible', function () { if (Lampa.Controller.own(line)) Lampa.Controller.collectionAppend(el); });
             node.on('hover:enter click', function () { if (state.comments.length) modal(state, index === PAGE_SIZE ? null : index); });
+            node.on('hover:long', function (e) {
+                e.stopPropagation();
+                if (index < PAGE_SIZE && state.comments[index] && node.find('.shust-rezka-spoiler').length) modal(state, index, true);
+            });
         }
         function redraw() { line.items.forEach(function (item, i) { updateItem(item, i); }); }
         state.redraw = redraw;
