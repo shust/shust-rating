@@ -35,6 +35,14 @@
         '.torrent-compact .torrent-item.compact-ready>.torrent-item__title,.torrent-compact .torrent-item.compact-ready>.torrent-item__ffprobe,.torrent-compact .torrent-item.compact-ready>.torrent-item__details{display:none}',
         '.torrent-compact .compact-row{display:flex;align-items:center}',
         '.torrent-compact .compact-left{flex:1;min-width:0}',
+        '.torrent-compact .compact-left--season{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.8em}',
+        '.torrent-compact .compact-left--season .compact-season{grid-column:1;grid-row:1 / 3;align-self:start;display:flex;align-items:stretch;height:3.3em;border:1px solid rgba(255,255,255,.35);border-radius:.5em;overflow:hidden;background:#101012;color:#fff;white-space:nowrap}',
+        '.torrent-compact .compact-season__number,.torrent-compact .compact-season__episodes{display:flex;align-items:center;justify-content:center;padding:0 .7em;font-size:1.15em}',
+        '.torrent-compact .compact-season__number{background:#555557;font-weight:600}',
+        '.torrent-compact .compact-left--season .compact-top,.torrent-compact .compact-left--season .compact-audio{grid-column:2;min-width:0}',
+        '.torrent-compact .compact-left--season .compact-meta{grid-column:1 / -1}',
+        '.torrent-compact .torrent-item.focus .compact-season{background:#f6f6f6;color:#171717;border-color:#999}',
+        '.torrent-compact .torrent-item.focus .compact-season__number{background:#bcbcbc;color:#171717}',
         '.torrent-compact .compact-top{display:flex;align-items:center;min-width:0}',
         '.torrent-compact .compact-quality{font-size:1.0em;flex-shrink:0;display:inline-block;border:1px solid rgba(255,255,255,.6);border-radius:.3em;padding:0 .35em;margin-right:.4em;font-weight:600;line-height:1.5}',
         '.torrent-compact .compact-quality--hi{background:#fff;color:#000;border-color:#fff}',
@@ -138,11 +146,11 @@
         return 'Спецэпизод' + (name ? ': ' + name : '');
     }
 
-    function releaseName(title) {
+    function releaseName(title, omitSeason) {
         var t=String(title||''), m=REL.exec(t), r=/(?:^|[^\d])(2160|1080|720|576|480)[pрi]/i.exec(t), out=[], season=seasonInfo(t);
         var special = specialEpisode(t);
         if(special) out.push(special);
-        else if(season) out.push(season);
+        else if(season && !omitSeason) out.push(season);
         if(m)out.push(REL_NAMES[m[1].toLowerCase()]||m[1]);
         if(r)out.push(r[1]+'p');
         if(/(?:^|[^a-z])(?:hevc|[hx]\.?265)(?![a-z0-9])/i.test(t))out.push('HEVC');
@@ -310,9 +318,20 @@
         var seeds=parseInt(element.seeds!==undefined?element.seeds:element.Seeders,10)||0;
         var row=item.children('.compact-row');
         if(!row.length){row=$('<div class="compact-row"><div class="compact-left"><div class="compact-top"><span class="compact-name"></span></div><div class="compact-audio"></div><div class="compact-meta"></div></div><div class="compact-right"><div class="compact-size"></div><div class="compact-seeds"></div></div></div>');item.append(row);}
+        var seasonLabel = isSeries && !specialEpisode(title) ? seasonInfo(title) : '';
+        var badgeParts = /^Сезон (\d+(?:-\d+)?) \(([^()]+)\)$/.exec(seasonLabel);
+        var left = row.find('.compact-left');
+        left.toggleClass('compact-left--season', !!badgeParts);
+        left.children('.compact-season').remove();
+        if (badgeParts) {
+            var badge = $('<span class="compact-season"><span class="compact-season__number"></span><span class="compact-season__episodes"></span></span>');
+            badge.find('.compact-season__number').text('S' + badgeParts[1]);
+            badge.find('.compact-season__episodes').text(badgeParts[2]);
+            left.prepend(badge);
+        }
         var top=row.find('.compact-top'); top.children('.compact-quality').remove();
         quality.forEach(function(q){$('<span class="compact-quality"></span>').toggleClass('compact-quality--hi',/^(4K|HDR|DV)/i.test(q)).toggleClass('compact-quality--hdr',/^4K\s*HDR$/i.test(q)).toggleClass('compact-quality--dv',/^4K\s*DV$/i.test(q)).text(q.replace(/^1080[pр]$/i, 'FHD')).insertBefore(top.find('.compact-name'));});
-        row.find('.compact-name').text(releaseName(title));row.find('.compact-audio').text(sub.join(' · '));
+        row.find('.compact-name').text(releaseName(title, !!badgeParts));row.find('.compact-audio').text(sub.join(' · '));
         row.find('.compact-meta').text([date,tracker].filter(Boolean).join(' · '));
         row.find('.compact-size').text(txt(element.size||element.Size,'.torrent-item__size'));
         row.find('.compact-seeds').text('↑ '+seeds).toggleClass('compact-seeds--none',!seeds).toggleClass('compact-seeds--low',seeds>0&&seeds<10);
