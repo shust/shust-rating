@@ -147,6 +147,7 @@
         if(r)out.push(r[1]+'p');
         if(/(?:^|[^a-z])(?:hevc|[hx]\.?265)(?![a-z0-9])/i.test(t))out.push('HEVC');
         if(/(?:^|[^a-zа-яё0-9])ts(?![a-zа-яё0-9])/i.test(t))out.push('TS');
+        if(/(?:^|[^a-zа-яё0-9])чистый[\s._-]+звук(?![a-zа-яё0-9])/i.test(t))out.push('Чистый звук');
         var tc=/(?:^|[^a-zа-яё0-9])(tc|тс)(?![a-zа-яё0-9])/i.exec(t);
         if(tc)out.push(tc[1].toUpperCase());
         if(/(?:^|[^a-zа-яё0-9])ad(?![a-zа-яё0-9])/i.test(t))out.push('AD');
