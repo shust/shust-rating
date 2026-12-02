@@ -56,7 +56,9 @@
         '.torrent-compact .torrent-item.focus .compact-seeds{color:#558b65}',
         '.torrent-compact .torrent-item.focus .compact-seeds--none{color:#aaa}',
         '.torrent-compact .compact-seeds--low,.torrent-compact .torrent-item.focus .compact-seeds--low{color:#d8a366}',
-        '.torrent-compact .torrent-item.focus:after,.torrent-compact .torrent-item.focus:before,.torrent-compact .watched-history.focus:after,.torrent-compact .watched-history.focus:before{display:none}'
+        '.torrent-compact .torrent-item.focus:after,.torrent-compact .torrent-item.focus:before,.torrent-compact .watched-history.focus:after,.torrent-compact .watched-history.focus:before{display:none}',
+        '.explorer,.torrent-compact .torrent-filter {justify-content: center; }',
+        '.explorer__left { display: none; }'
     ].join('\n');
     (document.head || document.documentElement).appendChild(style);
     var REL_NAMES = {bdremux:'BDRemux',remux:'Remux',bdrip:'BDRip',bluray:'Blu-ray','blu-ray':'Blu-ray',blueray:'Blu-ray','blue-ray':'Blu-ray','web-dl':'WEB-DL',webdl:'WEB-DL','web-dlrip':'WEB-DLRip',webrip:'WEBRip',hdrip:'HDRip',hdtvrip:'HDTVRip',hdtv:'HDTV',dvdrip:'DVDRip',tvrip:'TVRip',satrip:'SATRip',camrip:'CAMRip'};
