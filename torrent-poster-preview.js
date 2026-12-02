@@ -100,7 +100,7 @@
                 tail = episodeEnd <= season.index ? text.slice(0, season.index) : text;
             }
         }
-        if (!episodes) return label;
+        if (!episodes) return label + ' (Все серии)';
 
         var firstEpisode = Number(episodes[1]);
         var lastEpisode = episodes[2] ? Number(episodes[2]) : firstEpisode;
