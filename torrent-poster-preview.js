@@ -272,6 +272,7 @@
     function isExcludedStudio(value){var key=String(value||'').toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]/g,'');return /(?:ultrad(?:o|0)x|ультрадокс|ултрадокс|leproduction|лепродакшн|лепродакшен)/i.test(key);}
 
     function displayVoices(values, isSeries) {
+        values = uniqueAudio(values.filter(function(value){return !/^\s*ukr\s*[-–—:]\s*\S/i.test(value);}));
         var filtered = values.map(function(value){return String(value || '').trim();}).filter(function(value){
             if (/^(?:eng|en|english|английский)(?:\s*[-–—:]|$)/i.test(value)) return false;
             if (/^[57][.,]1$/.test(value)) return false;
@@ -304,7 +305,7 @@
         var activity=Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
         var movie=activity && (activity.movie || activity.card);
         var isSeries=!!(activity && activity.method === 'tv' || movie && (movie.number_of_seasons || movie.name || movie.original_name) || seasonInfo(title));
-        var audio=uniqueAudio(pills.audio), quality=unique(pills.resolution), sub=displayVoices(audio, isSeries);
+        var audio=pills.audio, quality=unique(pills.resolution), sub=displayVoices(audio, isSeries);
         var studioNames = pills.audio.concat([title, element.tracker, element.Tracker,
             item.find('.torrent-item__tracker').first().text()]);
         if (element.info && Array.isArray(element.info.voices)) studioNames = studioNames.concat(element.info.voices);
