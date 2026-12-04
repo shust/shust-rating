@@ -4,6 +4,9 @@
   if (W.watchSyncOnePlayerInstalled) return;
   W.watchSyncOnePlayerInstalled = true;
   var tries = 0;
+  function debug(message) {
+    try { if (W.console && W.console.log) W.console.log('OnePlayerSync:', message); } catch (ignore) {}
+  }
   function init() {
     if (!W.watchSyncInstalled || !W.WatchSyncCore || !W.WatchSyncNetwork ||
         typeof Lampa === 'undefined' || !Lampa.Android || typeof Lampa.Android.openPlayer !== 'function') {
@@ -12,16 +15,17 @@
     }
     var core = W.WatchSyncCore, old = Lampa.Android.openPlayer;
     if (old.watchSyncOnePlayer) return;
+    debug('bridge ready');
     function wrapped(link, data) {
       var receiver = this, args = Array.prototype.slice.call(arguments), done = false;
       try {
       var connection = Lampa.Storage.get('watch_sync_connection', {}), enabled = Lampa.Storage.get('watch_sync_enabled', true);
       if (enabled === false || enabled === 'false' || !connection || !connection.user || !connection.user.id ||
           !connection.token || !/^https:\/\/[a-zA-Z0-9.-]+(?::[0-9]{1,5})?(?:\/[a-zA-Z0-9._~-]+)*$/.test(connection.server || '') ||
-          !data || typeof link !== 'string' || !/^https?:\/\//i.test(link) || link.indexOf('#') >= 0) { done = true; return old.apply(receiver, args); }
+          !data || typeof link !== 'string' || !/^https?:\/\//i.test(link) || link.indexOf('#') >= 0) { debug('session skipped: prerequisites'); done = true; return old.apply(receiver, args); }
       var activity = Lampa.Activity.active() || {}, card = data.card || data.movie || activity.movie || activity.card;
       var identity = core.resolve(data, card, Lampa.Utils.hash), playback = core.playbackFor(data);
-      if (!identity || !identity.key) { done = true; return old.apply(receiver, args); }
+      if (!identity || !identity.key) { debug('session skipped: no media identity'); done = true; return old.apply(receiver, args); }
       var tokenAtLaunch = connection.token, serverAtLaunch = connection.server, userAtLaunch = connection.user.id;
       var db = Lampa.Storage.get('watch_sync_data_v1_' + encodeURIComponent(connection.server) + '_' + connection.user.id, {});
       var base = identity.key.split(':').slice(0, 3).join(':'), control = db.controls && db.controls[base], action = db.actions && db.actions[base];
@@ -36,16 +40,21 @@
             /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(result.token) &&
             Number.isSafeInteger(result.baseRevision) && result.baseRevision >= 0) {
           args[0] = link + '#watchsync=' + encodeURIComponent(result.token) + '&server=' + encodeURIComponent(connection.server) + '&revision=' + result.baseRevision;
+          debug('session attached to launch');
+        } else {
+          debug('session unavailable; launching normally');
         }
         old.apply(receiver, args);
       }
       try {
+        debug('requesting session');
         W.WatchSyncNetwork(Lampa, $)(connection, 'POST', '/v1/player/session', {
           key: identity.key, title: String(identity.title || '').slice(0, 240),
           playback: core.normalizePlayback(playback), historyRevision: historyRevision
-        }, function (error, result) { finish(error ? null : result); }, 1800);
-      } catch (ignore) { finish(null); }
+        }, function (error, result) { if (error) debug('session request failed: ' + (Number(error.status) || 0)); finish(error ? null : result); }, 1800);
+      } catch (ignore) { debug('session request exception'); finish(null); }
       } catch (error) {
+        debug('bridge exception; launching normally');
         if (done) throw error;
         done = true; return old.apply(receiver, args);
       }
