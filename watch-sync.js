@@ -103,6 +103,9 @@ window.WatchSyncDefaultServer="https://lampa-watch-sync.shust-blr.workers.dev",(
             /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(result.token) &&
             Number.isSafeInteger(result.baseRevision) && result.baseRevision >= 0) {
           args[0] = link + '#watchsync=' + encodeURIComponent(result.token) + '&server=' + encodeURIComponent(connection.server) + '&revision=' + result.baseRevision;
+          // AndroidJS prefers data.url over its link argument when that field exists.
+          // Copy the metadata so Lampa's own media URL remains unchanged.
+          args[1] = Object.assign({}, data, {url: args[0]});
           debug('session attached to launch');
         } else {
           debug('session unavailable; launching normally');
