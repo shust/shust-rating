@@ -53,7 +53,6 @@ window.WatchSyncDefaultServer="https://lampa-watch-sync.shust-blr.workers.dev",(
   if(W.appready)setTimeout(init,3000);else Lampa.Listener.follow('app',function(e){if(e.type==='ready')setTimeout(init,3000);});
 })(typeof window!=='undefined'?window:this);
 
-
 /* One Player: scoped, short-lived playback session; the account token stays in Lampa. */
 (function (W) {
   'use strict';
@@ -62,6 +61,14 @@ window.WatchSyncDefaultServer="https://lampa-watch-sync.shust-blr.workers.dev",(
   var tries = 0;
   function debug(message) {
     try { if (W.console && W.console.log) W.console.log('OnePlayerSync:', message); } catch (ignore) {}
+    try {
+      if (W.AndroidJS && typeof Lampa !== 'undefined' && typeof Lampa.Reguest === 'function') {
+        var probe = new Lampa.Reguest();
+        if (typeof probe.timeout === 'function') probe.timeout(600);
+        if (typeof probe.native === 'function') probe.native('http://127.0.0.1:18961/oneplayer-diagnostic?stage=' + encodeURIComponent(message),
+          function () {}, function () {}, false, {type: 'GET', dataType: 'text'});
+      }
+    } catch (ignore) {}
   }
   function init() {
     if (!W.watchSyncInstalled || !W.WatchSyncCore || !W.WatchSyncNetwork ||
