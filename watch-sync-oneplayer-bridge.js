@@ -14,13 +14,14 @@
     if (old.watchSyncOnePlayer) return;
     function wrapped(link, data) {
       var receiver = this, args = Array.prototype.slice.call(arguments), done = false;
+      try {
       var connection = Lampa.Storage.get('watch_sync_connection', {}), enabled = Lampa.Storage.get('watch_sync_enabled', true);
       if (enabled === false || enabled === 'false' || !connection || !connection.user || !connection.user.id ||
           !connection.token || !/^https:\/\/[a-zA-Z0-9.-]+(?::[0-9]{1,5})?(?:\/[a-zA-Z0-9._~-]+)*$/.test(connection.server || '') ||
-          !data || typeof link !== 'string' || !/^https?:\/\//i.test(link) || link.indexOf('#') >= 0) return old.apply(receiver, args);
+          !data || typeof link !== 'string' || !/^https?:\/\//i.test(link) || link.indexOf('#') >= 0) { done = true; return old.apply(receiver, args); }
       var activity = Lampa.Activity.active() || {}, card = data.card || data.movie || activity.movie || activity.card;
       var identity = core.resolve(data, card, Lampa.Utils.hash), playback = core.playbackFor(data);
-      if (!identity || !identity.key) return old.apply(receiver, args);
+      if (!identity || !identity.key) { done = true; return old.apply(receiver, args); }
       var tokenAtLaunch = connection.token, serverAtLaunch = connection.server, userAtLaunch = connection.user.id;
       var db = Lampa.Storage.get('watch_sync_data_v1_' + encodeURIComponent(connection.server) + '_' + connection.user.id, {});
       var base = identity.key.split(':').slice(0, 3).join(':'), control = db.controls && db.controls[base], action = db.actions && db.actions[base];
@@ -44,6 +45,10 @@
           playback: core.normalizePlayback(playback), historyRevision: historyRevision
         }, function (error, result) { finish(error ? null : result); }, 1800);
       } catch (ignore) { finish(null); }
+      } catch (error) {
+        if (done) throw error;
+        done = true; return old.apply(receiver, args);
+      }
     }
     wrapped.watchSyncOnePlayer = true;
     Lampa.Android.openPlayer = wrapped;
