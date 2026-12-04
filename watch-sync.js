@@ -52,3 +52,58 @@ window.WatchSyncDefaultServer="https://lampa-watch-sync.shust-blr.workers.dev",(
   }
   if(W.appready)setTimeout(init,3000);else Lampa.Listener.follow('app',function(e){if(e.type==='ready')setTimeout(init,3000);});
 })(typeof window!=='undefined'?window:this);
+
+
+/* One Player: scoped, short-lived playback session; the account token stays in Lampa. */
+(function (W) {
+  'use strict';
+  if (W.watchSyncOnePlayerInstalled) return;
+  W.watchSyncOnePlayerInstalled = true;
+  var tries = 0;
+  function init() {
+    if (!W.watchSyncInstalled || !W.WatchSyncCore || !W.WatchSyncNetwork ||
+        typeof Lampa === 'undefined' || !Lampa.Android || typeof Lampa.Android.openPlayer !== 'function') {
+      if (++tries < 60) setTimeout(init, 1000);
+      return;
+    }
+    var core = W.WatchSyncCore, old = Lampa.Android.openPlayer;
+    if (old.watchSyncOnePlayer) return;
+    function wrapped(link, data) {
+      var receiver = this, args = Array.prototype.slice.call(arguments), done = false;
+      var connection = Lampa.Storage.get('watch_sync_connection', {}), enabled = Lampa.Storage.get('watch_sync_enabled', true);
+      if (enabled === false || enabled === 'false' || !connection || !connection.user || !connection.user.id ||
+          !connection.token || !/^https:\/\/[a-zA-Z0-9.-]+(?::[0-9]{1,5})?(?:\/[a-zA-Z0-9._~-]+)*$/.test(connection.server || '') ||
+          !data || typeof link !== 'string' || !/^https?:\/\//i.test(link) || link.indexOf('#') >= 0) return old.apply(receiver, args);
+      var activity = Lampa.Activity.active() || {}, card = data.card || data.movie || activity.movie || activity.card;
+      var identity = core.resolve(data, card, Lampa.Utils.hash), playback = core.playbackFor(data);
+      if (!identity || !identity.key) return old.apply(receiver, args);
+      var tokenAtLaunch = connection.token, serverAtLaunch = connection.server, userAtLaunch = connection.user.id;
+      var db = Lampa.Storage.get('watch_sync_data_v1_' + encodeURIComponent(connection.server) + '_' + connection.user.id, {});
+      var base = identity.key.split(':').slice(0, 3).join(':'), control = db.controls && db.controls[base], action = db.actions && db.actions[base];
+      var historyRevision = Math.max(control ? Number(control.revision) || 0 : 0, action ? (Number(action.historyRevision) || 0) + 1 : 0);
+      var timer = setTimeout(function () { finish(null); }, 2000);
+      function finish(result) {
+        if (done) return;
+        done = true; clearTimeout(timer);
+        var current = Lampa.Storage.get('watch_sync_connection', {});
+        if (result && current.token === tokenAtLaunch && current.server === serverAtLaunch && current.user && current.user.id === userAtLaunch &&
+            typeof result.token === 'string' && result.token.length <= 3000 &&
+            /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(result.token) &&
+            Number.isSafeInteger(result.baseRevision) && result.baseRevision >= 0) {
+          args[0] = link + '#watchsync=' + encodeURIComponent(result.token) + '&server=' + encodeURIComponent(connection.server) + '&revision=' + result.baseRevision;
+        }
+        old.apply(receiver, args);
+      }
+      try {
+        W.WatchSyncNetwork(Lampa, $)(connection, 'POST', '/v1/player/session', {
+          key: identity.key, title: String(identity.title || '').slice(0, 240),
+          playback: core.normalizePlayback(playback), historyRevision: historyRevision
+        }, function (error, result) { finish(error ? null : result); }, 1800);
+      } catch (ignore) { finish(null); }
+    }
+    wrapped.watchSyncOnePlayer = true;
+    Lampa.Android.openPlayer = wrapped;
+  }
+  if (W.appready) setTimeout(init, 3500);
+  else if (typeof Lampa !== 'undefined') Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') setTimeout(init, 3500); });
+}(typeof window !== 'undefined' ? window : this));
