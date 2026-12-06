@@ -110,7 +110,13 @@
         }
         root.find('.shust-rezka-avatar').text((comment.name.trim().charAt(0) || '?').toUpperCase());
         root.find('.full-review__user-email').text(comment.name);
-        root.find('.full-review__like-counter').text(comment.likes);
+        var likes = Number(comment.likes);
+        if (!isFinite(likes) || likes === 0) {
+            root.find('.full-review__like').remove();
+        } else {
+            root.find('.full-review__like-icon').remove();
+            root.find('.full-review__like-counter').text(likes > 0 ? '+' + likes : String(likes));
+        }
         return root;
     }
     function modal(state, index, revealFirst) {
