@@ -662,3 +662,115 @@
     poll();
 })();
 
+
+/* Supplement CUB search with film and series results from TMDB. */
+(function () {
+    'use strict';
+    if (window.__cub_search_complement_installed) return;
+    window.__cub_search_complement_installed = true;
+    var marker = '__cubSearchComplement';
+    function merge(cubRows, tmdbRows) {
+        var rows = Array.isArray(cubRows) ? cubRows.slice() : [];
+        if (!Array.isArray(tmdbRows)) return rows;
+        ['movie', 'tv'].forEach(function (type) {
+            var extra = tmdbRows.filter(function (row) { return row && row.type === type && Array.isArray(row.results); })[0];
+            if (!extra || !extra.results.length) return;
+            var target = rows.filter(function (row) { return row && row.type === type && Array.isArray(row.results); })[0];
+            if (!target) {
+                target = {};
+                Object.keys(extra).forEach(function (key) { target[key] = extra[key]; });
+                target.results = [];
+                rows.push(target);
+            }
+            var ids = {};
+            target.results.forEach(function (item) { if (item && item.id != null) ids[String(item.id)] = true; });
+            extra.results.forEach(function (item) {
+                if (!item || item.id == null || ids[String(item.id)]) return;
+                ids[String(item.id)] = true;
+                var card = {};
+                Object.keys(item).forEach(function (key) { card[key] = item[key]; });
+                card.source = 'tmdb';
+                target.results.push(card);
+            });
+        });
+        return rows;
+    }
+    function install() {
+        var sources = window.Lampa && Lampa.Api && Lampa.Api.sources;
+        var cub = sources && sources.cub, tmdb = sources && sources.tmdb;
+        if (!cub || !tmdb || typeof cub.discovery !== 'function' || typeof tmdb.discovery !== 'function') return false;
+        if (cub.discovery[marker]) return true;
+        var original = cub.discovery;
+        var wrapped = function () {
+            var discovery = original.apply(this, arguments);
+            if (!discovery || typeof discovery.search !== 'function') return discovery;
+            var search = discovery.search;
+            discovery.search = function (params, complete) {
+                var context = this, cubData, tmdbData, cubDone = false, tmdbDone = false, done = false;
+                var timer = setTimeout(function () { tmdbDone = true; finish(); }, 1500);
+                function finish() {
+                    if (done || !cubDone || !tmdbDone) return;
+                    done = true;
+                    clearTimeout(timer);
+                    complete(merge(cubData, tmdbData));
+                }
+                search.call(context, params, function (rows) { cubData = rows; cubDone = true; finish(); });
+                try {
+                    var extra = tmdb.discovery();
+                    extra.search(params, function (rows) { if (done) return; tmdbData = rows; tmdbDone = true; finish(); });
+                } catch (e) { tmdbDone = true; finish(); }
+            };
+            return discovery;
+        };
+        wrapped[marker] = true;
+        try { cub.discovery = wrapped; } catch (e) { return false; }
+        return cub.discovery === wrapped;
+    }
+    var attempts = 0;
+    function poll() { if (!install() && attempts++ < 120) setTimeout(poll, 500); }
+    poll();
+})();
+
+
+/* Start Lampa search at three characters and discard obsolete responses. */
+(function () {
+    'use strict';
+    if (window.__lampa_instant_search_installed) return;
+    window.__lampa_instant_search_installed = true;
+    function install() {
+        var search = window.Lampa && Lampa.Search;
+        if (!search || !search.listener || typeof search.listener.follow !== 'function') return false;
+        search.listener.follow('sources', function (event) {
+            var sources = event && event.sources;
+            if (!sources || sources.__instantSearch) return;
+            sources.__instantSearch = true;
+            var revision = 0, originalSearch = sources.search, originalCancel = sources.cancel, originalBuild = sources.build;
+            sources.search = function (query) {
+                revision++;
+                return originalSearch.call(this, query, true);
+            };
+            sources.cancel = function () {
+                revision++;
+                return originalCancel.apply(this, arguments);
+            };
+            sources.build = function (source) {
+                if (source && typeof source.search === 'function' && !source.__instantSearch) {
+                    var find = source.search;
+                    source.search = function (params, complete) {
+                        var started = revision;
+                        return find.call(this, params, function () {
+                            if (started === revision) complete.apply(this, arguments);
+                        });
+                    };
+                    source.__instantSearch = true;
+                }
+                return originalBuild.apply(this, arguments);
+            };
+        });
+        return true;
+    }
+    var attempts = 0;
+    function poll() { if (!install() && attempts++ < 120) setTimeout(poll, 500); }
+    poll();
+})();
+
