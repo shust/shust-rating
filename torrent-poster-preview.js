@@ -162,9 +162,9 @@
         if(special) out.push(special);
         else if(season) out.push(season);
         else if(isSeries) { var detail = tvPartInfo(t) || releaseIssueInfo(t); if(detail) out.push(detail); }
-        if(m)out.push(REL_NAMES[m[1].toLowerCase()]||m[1]);
-        if(r)out.push(r[1]+'p');
-        if(/(?:^|[^a-z])(?:hevc|[hx]\.?265)(?![a-z0-9])/i.test(t))out.push('HEVC');
+        if(!isSeries && m)out.push(REL_NAMES[m[1].toLowerCase()]||m[1]);
+        if(!isSeries && r)out.push(r[1]+'p');
+        if(!isSeries && /(?:^|[^a-z])(?:hevc|[hx]\.?265)(?![a-z0-9])/i.test(t))out.push('HEVC');
         if(/(?:^|[^a-zа-яё0-9])ts(?![a-zа-яё0-9])/i.test(t))out.push('TS');
         if(/(?:^|[^a-zа-яё0-9])чистый[\s._-]+звук(?![a-zа-яё0-9])/i.test(t))out.push('Чистый звук');
         var tc=/(?:^|[^a-zа-яё0-9])(tc|тс)(?![a-zа-яё0-9])/i.exec(t);
@@ -175,7 +175,7 @@
         if(/режисс[её]рск(?:ая|ой|ую|ое|ие)\s*(?:версия|версию|версиями|вариант|монтаж)?|\bdirector(?:['’]s)?(?:[\s._-]*(?:cut|edition|version))?\b/i.test(t))out.push('Режиссёрская версия');
         if(/театральн(?:ая|ой|ую|ое|ые)\s*(?:версия|версию|вариант)?|\btheatrical(?:[\s._-]*(?:cut|edition|version))?\b/i.test(t))out.push('Театральная версия');
         if(/расширенн(?:ая|ой|ую|ое|ые)\s*(?:версия|версию|вариант)?|\bextended(?:[\s._-]*(?:cut|edition|version))?\b/i.test(t))out.push('Расширенная версия');
-        return out.join(' · ')||t.split(/\s\/\s|\[/)[0].trim()||t;
+        return out.join(' · ')||(isSeries ? '' : t.split(/\s\/\s|\[/)[0].trim()||t);
     }
     function unique(values) {
         var seen={}; return values.filter(function(x){x=String(x||'').trim();var key=x.toLocaleLowerCase().replace(/\s+/g,' ');if(!key||seen[key])return false;seen[key]=true;return true;});
