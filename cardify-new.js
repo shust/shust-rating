@@ -622,7 +622,8 @@ window.cardifyEnsureUI = function () {
             '.torrent-item__bitrate > span, .torrent-item__grabs > span, .torrent-item__seeds > span {font-weight: 600;}' +
             '.card__promo-text { font-size: 1.1em; line-height: 1.4em; font-weight: 400; opacity: 0.8;display: -webkit-box; -webkit-line-clamp:2; -webkit-box-orient: vertical;overflow: hidden;max-width: 90%;margin-top: 0.8em;}' +
             '.card__promo-title { font-weight: 600; }' +
-            '.screensaver__title, .screensaver__datetime {text-shadow: none;}';
+            '.screensaver__title, .screensaver__datetime {text-shadow: none;}' +
+            '@media screen and (max-width: 480px) {.full-start-new__right {background: linear-gradient(0deg, black 40%, transparent); border-radius: 0; margin-top: -27em; padding-top: 10em;}}';
         (document.head || document.documentElement).appendChild(style);
 
         // Cardify can build or rearrange the card after Lampa's full event.
