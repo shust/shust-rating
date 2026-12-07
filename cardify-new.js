@@ -623,7 +623,7 @@ window.cardifyEnsureUI = function () {
             '.card__promo-text { font-size: 1.1em; line-height: 1.4em; font-weight: 400; opacity: 0.8;display: -webkit-box; -webkit-line-clamp:2; -webkit-box-orient: vertical;overflow: hidden;max-width: 90%;margin-top: 0.8em;}' +
             '.card__promo-title { font-weight: 600; }' +
             '.screensaver__title, .screensaver__datetime {text-shadow: none;}' +
-            '@media screen and (max-width: 480px) {.full-start-new__right {background: linear-gradient(0deg, black 40%, transparent); border-radius: 0; margin-top: -27em; padding-top: 10em;} .full-start-new__title {width: 100% !important;} .full-start-new__tagline {margin-bottom: 0.3em;} .full-start-new__rate-line {margin-bottom: 1.7em;} .full-start-new {padding-bottom: 2em;} .layer--wheight, .layer--wheight>div {height: 100vh !important;}}';
+            '@media screen and (max-width: 480px) {.full-start-new__right {background: linear-gradient(0deg, black 40%, transparent); border-radius: 0; margin-top: -27em; padding-top: 10em;margin-left: -2em; margin-right: -2em;} .full-start-new__title {width: 100% !important;} .full-start-new__tagline {margin-bottom: 0.3em;} .full-start-new__rate-line {margin-bottom: 1.7em;} .full-start-new {padding-bottom: 2em;} .layer--wheight, .layer--wheight>div {height: 100vh !important;} .full-start-new__left { width: 100vw; margin: -2em;} }';
         (document.head || document.documentElement).appendChild(style);
 
         // Cardify can build or rearrange the card after Lampa's full event.
