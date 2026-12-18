@@ -1396,3 +1396,60 @@ window.cardifyEnsureUI = function () {
         if (e.type === 'ready') start();
     });
 })();
+
+/* Градиентная шапка на десктопе и ТВ, кроме карточек и торрентов. */
+(function () {
+    function start() {
+        if (window.cardifyDesktopHeaderStarted) return;
+        window.cardifyDesktopHeaderStarted = true;
+
+        var style = document.createElement('style');
+        style.id = 'cardify-desktop-header-style';
+        style.textContent = '@media screen and (min-width: 481px) {' +
+            'body.cardify-desktop-header:not(.true--mobile) .head__body { background: linear-gradient(180deg, black, transparent); }' +
+            'body.cardify-desktop-header:not(.true--mobile) .wrap__content.layer--height.layer--width { padding-top: 0; }' +
+            'body.cardify-desktop-header:not(.true--mobile) .activity--active .activity__body > div > .scroll.layer--wheight {' +
+                'height: calc(100vh - var(--cardify-header-minus, 0px)) !important;' +
+            '}' +
+            'body.cardify-desktop-header:not(.true--mobile) .activity--active .activity__body > div > .scroll.layer--wheight > .scroll__content > .scroll__body {' +
+                'padding-top: 4em;' +
+            '}' +
+        '}';
+        document.head.appendChild(style);
+
+        function update(component) {
+            document.body.classList.toggle('cardify-desktop-header', !!component && component !== 'full' && component !== 'torrents');
+            if (!document.body.classList.contains('cardify-desktop-header')) return;
+
+            var navi = document.querySelector('.navigation-bar');
+            var landscape = window.innerWidth > window.innerHeight && window.innerHeight < 768;
+            var minus = navi && !landscape ? navi.getBoundingClientRect().height : 0;
+            var scrolls = document.querySelectorAll('.activity--active .activity__body > div > .scroll.layer--wheight');
+            for (var i = 0; i < scrolls.length; i++) {
+                var extra = scrolls[i].mheight;
+                var height = minus + (extra ? extra.getBoundingClientRect().height : 0);
+                scrolls[i].style.setProperty('--cardify-header-minus', height + 'px');
+            }
+        }
+
+        function refresh() {
+            var active = Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active();
+            update(active && active.component);
+        }
+
+        Lampa.Listener.follow('activity', function (event) {
+            if (event.type === 'start') {
+                update(event.component);
+                setTimeout(refresh, 0);
+            } else if (event.type === 'render') {
+                setTimeout(refresh, 0);
+            }
+        });
+        window.addEventListener('resize', function () { setTimeout(refresh, 150); });
+        refresh();
+    }
+
+    if (window.appready) start();
+    else Lampa.Listener.follow('app', function (event) { if (event.type === 'ready') start(); });
+})();
+
