@@ -18,8 +18,10 @@
             var state = /loginForm|login_password/i.test(html) ? 'login_page' :
                 /b-content__inline_item|newest-slider/i.test(html) ? 'catalog' : 'other';
             console.log('[RezkaDiagnostic] result=' + state + ' elapsedMs=' + (Date.now() - started));
+            if (Lampa.Noty) Lampa.Noty.show('HDRezka тест: ' + (state === 'login_page' ? 'нужен вход' : state === 'catalog' ? 'каталог доступен' : 'ответ получен'));
         }, function () {
             console.log('[RezkaDiagnostic] request_failed elapsedMs=' + (Date.now() - started));
+            if (Lampa.Noty) Lampa.Noty.show('HDRezka тест: ошибка соединения');
         }, false, { dataType: 'text' });
     }
     if (window.appready) run();
