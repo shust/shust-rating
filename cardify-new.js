@@ -1408,11 +1408,11 @@ window.cardifyEnsureUI = function () {
         style.textContent = '@media screen and (min-width: 481px) {' +
             'body.cardify-desktop-header:not(.true--mobile) .head__body { background: linear-gradient(180deg, black, transparent); }' +
             'body.cardify-desktop-header:not(.true--mobile) .wrap__content.layer--height.layer--width { padding-top: 0; }' +
-            'body.cardify-desktop-header:not(.true--mobile) .activity--active .activity__body > div > .scroll.layer--wheight {' +
+            'body.cardify-desktop-header:not(.true--mobile) .activity--active .activity__body .scroll.layer--wheight {' +
                 'height: calc(100vh - var(--cardify-header-minus, 0px)) !important;' +
             '}' +
-            'body.cardify-desktop-header:not(.true--mobile) .activity--active .activity__body > div > .scroll.layer--wheight > .scroll__content > .scroll__body {' +
-                'padding-top: 4em;' +
+            'body.cardify-desktop-header:not(.true--mobile) .activity--active .activity__body .scroll.layer--wheight > .scroll__content {' +
+                'border-top: 4em solid transparent;' +
             '}' +
         '}';
         document.head.appendChild(style);
@@ -1424,7 +1424,7 @@ window.cardifyEnsureUI = function () {
             var navi = document.querySelector('.navigation-bar');
             var landscape = window.innerWidth > window.innerHeight && window.innerHeight < 768;
             var minus = navi && !landscape ? navi.getBoundingClientRect().height : 0;
-            var scrolls = document.querySelectorAll('.activity--active .activity__body > div > .scroll.layer--wheight');
+            var scrolls = document.querySelectorAll('.activity--active .activity__body .scroll.layer--wheight');
             for (var i = 0; i < scrolls.length; i++) {
                 var extra = scrolls[i].mheight;
                 var height = minus + (extra ? extra.getBoundingClientRect().height : 0);
