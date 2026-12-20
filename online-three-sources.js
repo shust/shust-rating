@@ -2112,8 +2112,9 @@
       var object = _object;
       var select_title = '';
       var prefer_http = Lampa.Storage.field('online_mod_prefer_http') === true;
+      var dashSetting = Lampa.Storage.get('online_mod_collaps_prefer_dash_v2', true);
       var prefer_dash = !!(config && config.prefer_dash)
-        || Lampa.Storage.field('online_mod_collaps_prefer_dash') === true;
+        || dashSetting === true || dashSetting === 'true';
       var lampa_player = Lampa.Storage.field('online_mod_collaps_lampa_player') === true;
       var prox = component.proxy('collaps');
       var base = 'api.nextembed.ws';
@@ -2324,10 +2325,11 @@
                 }).filter(function (name) {
                   return name && name !== 'delete';
                 });
-                var file = fixUrl(prefer_dash && (episode.dasha || episode.dash) || episode.hls || '', true);
+                var dashFile = prefer_dash && (episode.dasha || episode.dash);
+                var file = fixUrl(dashFile || episode.hls || '', true);
                 filtred.push({
                   title: episode.title,
-                  quality: '360p ~ ' + (prefer_dash ? '1080p' : '720p'),
+                  quality: dashFile ? 'DASH' : 'HLS',
                   info: audio_names.length ? ' / ' + component.uniqueNamesShortText(audio_names, 80) : '',
                   season: season.season,
                   episode: parseInt(episode.episode),
@@ -2345,10 +2347,11 @@
             }
           });
         } else if (extract.source) {
+          var dashFile = prefer_dash && (extract.source.dasha || extract.source.dash);
           var max_quality = 0;
           extract.qualityByWidth && Lampa.Arrays.getKeys(extract.qualityByWidth).forEach(function (resolution) {
             var quality = extract.qualityByWidth[resolution] || 0;
-            if (!prefer_dash && quality > 720) quality = 0;
+            if (!dashFile && quality > 720) quality = 0;
             if (quality > max_quality) max_quality = quality;
           });
           var audio_tracks = extract.source.audio.names.map(function (name) {
@@ -2371,10 +2374,10 @@
           }).filter(function (name) {
             return name && name !== 'delete';
           });
-          var file = fixUrl(prefer_dash && (extract.source.dasha || extract.source.dash) || extract.source.hls || '', true);
+          var file = fixUrl(dashFile || extract.source.hls || '', true);
           filtred.push({
             title: extract.title || select_title,
-            quality: max_quality ? max_quality + 'p' : '360p ~ ' + (prefer_dash ? '1080p' : '720p'),
+            quality: max_quality ? max_quality + 'p' : (dashFile ? 'DASH' : 'HLS'),
             info: audio_names.length ? ' / ' + component.uniqueNamesShortText(audio_names, 80) : '',
             file: component.proxyLink(file, prox, prox_enc_stream),
             subtitles: extract.source.cc ? extract.source.cc.map(function (c) {
@@ -2521,7 +2524,7 @@
       {
         Lampa.SettingsApi.addParam({
           component: component_name,
-          param: { name: 'online_mod_collaps_prefer_dash', type: 'trigger', "default": false },
+          param: { name: 'online_mod_collaps_prefer_dash_v2', type: 'trigger', "default": true },
           field: { name: 'Предпочитать DASH (до 1080p)' }
         });
       }
