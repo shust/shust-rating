@@ -2323,7 +2323,7 @@
                 var file = fixUrl(dashFile || episode.hls || '', true);
                 filtred.push({
                   title: episode.title,
-                  quality: dashFile ? 'DASH' : 'HLS',
+                  quality: collapsMaxQuality(episode.qualityByWidth),
                   info: audio_names.length ? ' / ' + audio_names.join(', ') : '',
                   voices: audio_names,
                   season: season.season,
@@ -2343,12 +2343,7 @@
           });
         } else if (extract.source) {
           var dashFile = prefer_dash && (extract.source.dasha || extract.source.dash);
-          var max_quality = 0;
-          extract.qualityByWidth && Lampa.Arrays.getKeys(extract.qualityByWidth).forEach(function (resolution) {
-            var quality = extract.qualityByWidth[resolution] || 0;
-            if (!dashFile && quality > 720) quality = 0;
-            if (quality > max_quality) max_quality = quality;
-          });
+          var max_quality = collapsMaxQuality(extract.source.qualityByWidth || extract.qualityByWidth);
           var audio_tracks = extract.source.audio.names.map(function (name) {
             return {
               language: name
@@ -2372,7 +2367,7 @@
           var file = fixUrl(dashFile || extract.source.hls || '', true);
           filtred.push({
             title: extract.title || select_title,
-            quality: max_quality ? max_quality + 'p' : (dashFile ? 'DASH' : 'HLS'),
+            quality: max_quality,
             info: audio_names.length ? ' / ' + audio_names.join(', ') : '',
             voices: audio_names,
             file: component.proxyLink(file, prox, prox_enc_stream),
@@ -5308,6 +5303,16 @@
       });
     }
 
+    function collapsMaxQuality(qualityByWidth) {
+      var max = 0, supported = [144, 240, 360, 480, 576, 720, 1080, 1440, 2160, 4320];
+      if (!qualityByWidth || typeof qualityByWidth !== 'object') return '';
+      Object.keys(qualityByWidth).forEach(function (key) {
+        var value = qualityByWidth[key];
+        var quality = typeof value === 'number' ? value : (/^\d+p?$/.test(String(value)) ? parseInt(value, 10) : 0);
+        if (supported.indexOf(quality) !== -1 && quality > max) max = quality;
+      });
+      return max ? max + 'p' : '';
+    }
     var onlineCardSeasons = {};
     function installOnlineCardStyle() {
       var doc = window.document;
@@ -5315,6 +5320,8 @@
       var style = doc.createElement('style');
       style.id = 'online-three-cards-style';
       style.textContent = '.online-card{display:flex;align-items:stretch;gap:1em;padding:.45em;border-radius:.55em;min-width:0;background:transparent}.online-card.focus{background:transparent!important;box-shadow:inset 0 0 0 .22em #fff}.online-card__image{flex:0 0 22%;width:22%;aspect-ratio:1.59;position:relative;overflow:hidden;border-radius:.25em;background:#202020}.online-card__art{display:block;width:100%;height:100%;object-fit:cover}.online-card__number{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:white;font-size:1.5em;text-shadow:0 1px 5px #000}.online-card .online__body{position:relative;display:flex;flex-direction:column;justify-content:center;flex:1;min-width:0;padding:0 1em 0 0}.online-card__head,.online-card__bottom{display:flex;align-items:center;gap:1em;justify-content:space-between}.online-card .online__title{font-size:1.35em;line-height:1.25;min-width:0;white-space:normal}.online-card__duration,.online-card .online__quality{flex:none;white-space:nowrap}.online-card__timeline{height:.22em;border-radius:1em;background:rgba(255,255,255,.3);margin:.7em 0;overflow:hidden}.online-card__timeline .time-line{position:relative!important;top:auto!important;bottom:auto!important;left:auto!important;width:100%!important;height:100%!important;margin:0!important}.online-card__timeline .time-line>div{height:100%;background:#fff;border-radius:1em}.online-card__meta{min-width:0;white-space:normal;overflow-wrap:anywhere}.online-card__bottom{font-size:.85em}';
+      // Focus is painted inside the existing box, without changing its layout.
+      style.textContent += '.online.online-card,.online.online-card.focus{box-sizing:border-box;border:0!important;outline:0!important;transform:none!important;transition:none!important}.online.online-card.focus{padding:.45em!important;background:transparent!important;box-shadow:inset 0 0 0 .22em #fff!important}';
       doc.head.appendChild(style);
     }
     function onlineCardDuration(seconds) {
