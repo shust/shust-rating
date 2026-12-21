@@ -5314,14 +5314,14 @@
       if (!doc || doc.getElementById('online-three-cards-style')) return;
       var style = doc.createElement('style');
       style.id = 'online-three-cards-style';
-      style.textContent = '.online-card{display:flex;align-items:stretch;gap:1em;padding:.6em;border-radius:.35em;min-width:0}.online-card.focus{background:rgba(255,255,255,.16)}.online-card__image{flex:0 0 12em;width:12em;aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:.25em;background:#202020}.online-card__art{display:block;width:100%;height:100%;object-fit:cover}.online-card__number{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:white;font-size:1.5em;text-shadow:0 1px 5px #000}.online-card .online__body{position:relative;display:flex;flex-direction:column;justify-content:center;flex:1;min-width:0;padding:0}.online-card__head,.online-card__bottom{display:flex;align-items:center;gap:1em;justify-content:space-between}.online-card .online__title{font-size:1.35em;line-height:1.25;min-width:0;white-space:normal}.online-card__duration,.online-card .online__quality{flex:none;white-space:nowrap}.online-card__timeline{height:.3em;border-radius:1em;background:rgba(255,255,255,.3);margin:.7em 0;overflow:hidden}.online-card__timeline .time-line{position:relative!important;top:auto!important;bottom:auto!important;left:auto!important;width:100%!important;height:100%!important;margin:0!important}.online-card__timeline .time-line>div{height:100%;background:#fff;border-radius:1em}.online-card__meta{min-width:0;white-space:normal;overflow-wrap:anywhere;opacity:.85}.online-card__bottom{font-size:.85em}';
+      style.textContent = '.online-card{display:flex;align-items:stretch;gap:1em;padding:.45em;border-radius:.55em;min-width:0;background:transparent}.online-card.focus{background:transparent!important;box-shadow:inset 0 0 0 .22em #fff}.online-card__image{flex:0 0 22%;width:22%;aspect-ratio:1.59;position:relative;overflow:hidden;border-radius:.25em;background:#202020}.online-card__art{display:block;width:100%;height:100%;object-fit:cover}.online-card__number{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:white;font-size:1.5em;text-shadow:0 1px 5px #000}.online-card .online__body{position:relative;display:flex;flex-direction:column;justify-content:center;flex:1;min-width:0;padding:0 1em 0 0}.online-card__head,.online-card__bottom{display:flex;align-items:center;gap:1em;justify-content:space-between}.online-card .online__title{font-size:1.35em;line-height:1.25;min-width:0;white-space:normal}.online-card__duration,.online-card .online__quality{flex:none;white-space:nowrap}.online-card__timeline{height:.22em;border-radius:1em;background:rgba(255,255,255,.3);margin:.7em 0;overflow:hidden}.online-card__timeline .time-line{position:relative!important;top:auto!important;bottom:auto!important;left:auto!important;width:100%!important;height:100%!important;margin:0!important}.online-card__timeline .time-line>div{height:100%;background:#fff;border-radius:1em}.online-card__meta{min-width:0;white-space:normal;overflow-wrap:anywhere}.online-card__bottom{font-size:.85em}';
       doc.head.appendChild(style);
     }
     function onlineCardDuration(seconds) {
       seconds = Math.floor(Number(seconds) || 0);
       if (seconds <= 0) return '';
-      var hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds % 3600 / 60), rest = seconds % 60;
-      return (hours ? hours + ':' + ('0' + minutes).slice(-2) : minutes) + ':' + ('0' + rest).slice(-2);
+      var hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds % 3600 / 60);
+      return ('0' + hours).slice(-2) + ':' + ('0' + minutes).slice(-2);
     }
     function onlineCardImage(path) {
       if (!path) return '';
@@ -5330,9 +5330,9 @@
     }
     function onlineCardDate(date) {
       if (!/^\d{4}-\d{2}-\d{2}/.test(date || '')) return '';
-      var months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+      var months = ['Января','Февраля','Марта','Апреля','Мая','Июня','Июля','Августа','Сентября','Октября','Ноября','Декабря'];
       var parts = date.split('-'), month = Number(parts[1]);
-      return month >= 1 && month <= 12 ? Number(parts[2]) + ' ' + months[month - 1] : '';
+      return month >= 1 && month <= 12 ? Number(parts[2]) + ' ' + months[month - 1] + ' ' + parts[0] : '';
     }
     function decorateOnlineCard(item, element, movie, view) {
       var meta = [];
