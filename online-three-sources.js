@@ -5468,7 +5468,37 @@
       });
     }
 
+    function filterWatchSources() {
+      var original = Lampa.Select && Lampa.Select.show;
+      if (typeof original !== 'function' || original.threeSourcesFilter) return;
+      function show(options) {
+        if (options && options.title === Lampa.Lang.translate('settings_rest_source') &&
+            Array.isArray(options.items) && typeof options.onSelect === 'function') {
+          var items = options.items.filter(function (item) {
+            return !(item && item.btn && typeof item.btn.is === 'function' && item.btn.is('.view--trailer'));
+          });
+          var available = items.filter(function (item) {
+            return item && !item.hide && !(item.btn && typeof item.btn.is === 'function' && item.btn.is('.hide'));
+          });
+          if (available.length === 1 && available[0].btn &&
+              typeof available[0].btn.is === 'function' && available[0].btn.is('.view--online_mod')) {
+            return options.onSelect(available[0]);
+          }
+          if (items.length !== options.items.length) {
+            options = Object.assign({}, options, { items: items });
+            var args = Array.prototype.slice.call(arguments);
+            args[0] = options;
+            return original.apply(this, args);
+          }
+        }
+        return original.apply(this, arguments);
+      }
+      show.threeSourcesFilter = true;
+      Lampa.Select.show = show;
+    }
+
     function initMain() {
+      filterWatchSources();
       // нужна заглушка, а то при страте лампы говорит пусто
       Lampa.Component.add('online_mod', component); //то же самое
 
