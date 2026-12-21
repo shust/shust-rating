@@ -5319,7 +5319,7 @@
       if (!doc || doc.getElementById('online-three-cards-style')) return;
       var style = doc.createElement('style');
       style.id = 'online-three-cards-style';
-      style.textContent = '.online.online-card{position:relative;display:flex;box-sizing:border-box;padding:0!important;border:0!important;outline:0!important;border-radius:.3em;background:rgba(0,0,0,.3)!important;transform:none!important;transition:none!important}.online.online-card+.online.online-card{margin-top:1.5em}.online.online-card.focus{padding:0!important;background:rgba(0,0,0,.3)!important;box-shadow:none!important;transform:none!important}.online.online-card.focus::after{content:"";position:absolute;top:-.6em;left:-.6em;right:-.6em;bottom:-.6em;border-radius:.7em;border:solid .3em #fff;z-index:1;pointer-events:none}.online-card__image{position:relative;width:13em;flex-shrink:0;min-height:8.2em;background:#202020;border-radius:.3em}.online-card__art{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;border-radius:.3em}.online-card__number{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:2em;text-shadow:0 1px 5px #000}.online.online-card .online__body{padding:1.2em;line-height:1.3;flex-grow:1;min-width:0;position:relative}.online-card__head,.online-card__bottom{display:flex;justify-content:space-between;align-items:center}.online.online-card .online__title{font-size:1.7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.online-card__duration{padding-left:2em;white-space:nowrap}.online-card__timeline{height:.3em;border-radius:1em;background:rgba(255,255,255,.3);margin:.8em 0;overflow:hidden}.online-card__timeline .time-line{display:block!important;position:relative!important;top:auto!important;bottom:auto!important;left:auto!important;width:100%!important;height:100%!important;margin:0!important}.online-card__timeline .time-line>div{height:100%;background:#fff;border-radius:1em}.online-card__meta{min-width:0;white-space:normal;overflow-wrap:anywhere}.online-card .online__quality{padding-left:1em;white-space:nowrap}@media screen and (max-width:480px){.online.online-card .online__body{padding:.8em 1.2em}.online-card__image{width:7em;min-height:6em}.online.online-card .online__title{font-size:1.4em}}';
+      style.textContent = '.online.online-card,.online.online-card.focus{position:relative;display:flex;box-sizing:border-box;width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;border:0!important;outline:0!important;border-radius:.3em;background:rgba(0,0,0,.3)!important;transform:none!important;transition:none!important}.online.online-card+.online.online-card,.online.online-card+.online.online-card.focus{margin-top:1.5em!important}.online.online-card.focus{background:rgba(0,0,0,.3)!important;box-shadow:none!important;transform:none!important}.online.online-card.focus::after{content:"";position:absolute;top:-.6em;left:-.6em;right:-.6em;bottom:-.6em;border-radius:.7em;border:solid .3em #fff;z-index:1;pointer-events:none}.online-card__image{position:relative;width:13em;flex-shrink:0;min-height:8.2em;background:#202020;border-radius:.3em}.online-card__art{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;border-radius:.3em}.online-card__number{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:2em;text-shadow:0 1px 5px #000}.online.online-card .online__body{padding:1.2em;line-height:1.3;flex-grow:1;min-width:0;position:relative}.online-card__head,.online-card__bottom{display:flex;justify-content:space-between;align-items:center}.online.online-card .online__title{font-size:1.7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.online-card__duration{padding-left:2em;white-space:nowrap}.online-card__timeline{height:.3em;border-radius:1em;background:rgba(255,255,255,.3);margin:.8em 0;overflow:hidden}.online-card__timeline .time-line{display:block!important;position:relative!important;top:auto!important;bottom:auto!important;left:auto!important;width:100%!important;height:100%!important;margin:0!important}.online-card__timeline .time-line>div{height:100%;background:#fff;border-radius:1em}.online.online-card .online-card__meta{min-width:0;font-size:1em;font-weight:400;line-height:1.3;white-space:normal;overflow-wrap:anywhere}.online-card__split{font-size:.8em;margin:0 1em}.online-card .online__quality{padding-left:1em;white-space:nowrap}@media screen and (max-width:480px){.online.online-card .online__body{padding:.8em 1.2em}.online-card__image{width:7em;min-height:6em}.online.online-card .online__title{font-size:1.4em}}';
       doc.head.appendChild(style);
     }
     function onlineCardDuration(seconds) {
@@ -5339,19 +5339,21 @@
       var parts = date.split('-'), month = Number(parts[1]);
       return month >= 1 && month <= 12 ? Number(parts[2]) + ' ' + months[month - 1] + ' ' + parts[0] : '';
     }
+    function setOnlineCardMeta(item, date, voices) {
+      item.find('.online-card__date').text(date || '');
+      item.find('.online-card__voices').text(voices || '');
+      item.find('.online-card__split').toggle(!!date && !!voices);
+    }
     function decorateOnlineCard(item, element, movie, view) {
-      var meta = [];
       var voices = element.voices && element.voices.length ? element.voices.join(', ') : (element.info || '').replace(/^\s*\/\s*/, '');
       if (!element.season && !voices && element.title && element.title !== movie.title && element.title !== movie.name) voices = element.title;
       var image = onlineCardImage(movie.backdrop_path || movie.poster_path);
       var duration = view && view.duration || (!element.season && movie.runtime ? movie.runtime * 60 : 0);
       var date = onlineCardDate(!element.season && (movie.release_date || movie.first_air_date));
-      if (date) meta.push(date);
-      if (voices) meta.push(voices);
       item.find('.online__title').text(element.season ? element.title : (movie.title || movie.name || element.title));
       item.find('.online-card__number').text(element.episode ? ('0' + element.episode).slice(-2) : '');
       item.find('.online-card__duration').text(onlineCardDuration(duration));
-      item.find('.online-card__meta').text(meta.join(' · '));
+      setOnlineCardMeta(item, date, voices);
       item.find('.online__quality').text(element.quality || '');
       if (image) item.find('.online-card__art').attr('src', image);
       item.find('.online-card__timeline').append(Lampa.Timeline.render(view));
@@ -5365,10 +5367,8 @@
         var still = onlineCardImage(episode.still_path);
         if (still) item.find('.online-card__art').attr('src', still);
         if (!(view && view.duration) && episode.runtime) item.find('.online-card__duration').text(onlineCardDuration(episode.runtime * 60));
-        var date = onlineCardDate(episode.air_date), details = [];
-        if (date) details.push(date);
-        if (voices) details.push(voices);
-        item.find('.online-card__meta').text(details.join(' · '));
+        var date = onlineCardDate(episode.air_date);
+        setOnlineCardMeta(item, date, voices);
       };
       var cache = onlineCardSeasons[key];
       if (cache) { if (cache.done) applyEpisode(cache.episodes); else cache.callbacks.push(applyEpisode); return; }
@@ -5384,7 +5384,7 @@
     }
 
     function resetTemplates() {
-      Lampa.Template.add('online_mod', '<div class="online online-card selector"><div class="online-card__image"><img class="online-card__art" loading="lazy"/><span class="online-card__number"></span></div><div class="online__body"><div class="online-card__head"><div class="online__title"></div><span class="online-card__duration"></span></div><div class="online-card__timeline"></div><div class="online-card__bottom"><div class="online-card__meta"></div><div class="online__quality"></div></div></div></div>');
+      Lampa.Template.add('online_mod', '<div class="online online-card selector"><div class="online-card__image"><img class="online-card__art" loading="lazy"/><span class="online-card__number"></span></div><div class="online__body"><div class="online-card__head"><div class="online__title"></div><span class="online-card__duration"></span></div><div class="online-card__timeline"></div><div class="online-card__bottom"><div class="online-card__meta"><span class="online-card__date"></span><span class="online-card__split">●</span><span class="online-card__voices"></span></div><div class="online__quality"></div></div></div></div>');
       installOnlineCardStyle();
       Lampa.Template.add('online_mod_folder', "<div class=\"online selector\">\n        <div class=\"online__body\">\n            <div style=\"position: absolute;left: 0;top: -0.3em;width: 2.4em;height: 2.4em\">\n                <svg style=\"height: 2.4em; width:  2.4em;\" viewBox=\"0 0 128 112\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n                    <rect y=\"20\" width=\"128\" height=\"92\" rx=\"13\" fill=\"white\"/>\n                    <path d=\"M29.9963 8H98.0037C96.0446 3.3021 91.4079 0 86 0H42C36.5921 0 31.9555 3.3021 29.9963 8Z\" fill=\"white\" fill-opacity=\"0.23\"/>\n                    <rect x=\"11\" y=\"8\" width=\"106\" height=\"76\" rx=\"13\" fill=\"white\" fill-opacity=\"0.51\"/>\n                </svg>\n            </div>\n            <div class=\"online__title\" style=\"padding-left: 2.1em;\">{title}</div>\n            <div class=\"online__quality\" style=\"padding-left: 3.4em;\">{quality}{info}</div>\n        </div>\n    </div>");
     }
