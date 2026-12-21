@@ -1423,7 +1423,7 @@
             if (episode.season_id == season_id) {
               filtred.push({
                 title: component.formatEpisodeTitle(episode.season_id, null, episode.name),
-                quality: '360p ~ 1080p',
+                quality: '',
                 info: ' / ' + voice,
                 season: parseInt(episode.season_id),
                 episode: parseInt(episode.episode_id),
@@ -1435,7 +1435,7 @@
           extract.voice.forEach(function (voice) {
             filtred.push({
               title: voice.name || select_title,
-              quality: '360p ~ 1080p',
+              quality: '',
               info: '',
               media: voice
             });
@@ -1464,13 +1464,7 @@
           var item = Lampa.Template.get('online_mod', element);
           var hash_file = Lampa.Utils.hash(element.season ? [element.season, element.season > 10 ? ':' : '', element.episode, object.movie.original_title, filter_items.voice[choice.voice]].join('') : object.movie.original_title + element.title);
           element.timeline = view;
-          item.append(Lampa.Timeline.render(view));
-
-          if (Lampa.Timeline.details) {
-            item.find('.online__quality').append(Lampa.Timeline.details(view, ' / '));
-          }
-
-          if (viewed.indexOf(hash_file) !== -1) item.append('<div class="torrent-item__viewed">' + Lampa.Template.get('icon_star', {}, true) + '</div>');
+          decorateOnlineCard(item, element, object.movie || {}, view);
           item.on('hover:enter', function () {
             if (element.loading) return;
             if (object.movie.id) Lampa.Favorite.add('history', object.movie, 100);
@@ -2330,7 +2324,8 @@
                 filtred.push({
                   title: episode.title,
                   quality: dashFile ? 'DASH' : 'HLS',
-                  info: audio_names.length ? ' / ' + component.uniqueNamesShortText(audio_names, 80) : '',
+                  info: audio_names.length ? ' / ' + audio_names.join(', ') : '',
+                  voices: audio_names,
                   season: season.season,
                   episode: parseInt(episode.episode),
                   file: component.proxyLink(file, prox, prox_enc_stream),
@@ -2378,7 +2373,8 @@
           filtred.push({
             title: extract.title || select_title,
             quality: max_quality ? max_quality + 'p' : (dashFile ? 'DASH' : 'HLS'),
-            info: audio_names.length ? ' / ' + component.uniqueNamesShortText(audio_names, 80) : '',
+            info: audio_names.length ? ' / ' + audio_names.join(', ') : '',
+            voices: audio_names,
             file: component.proxyLink(file, prox, prox_enc_stream),
             subtitles: extract.source.cc ? extract.source.cc.map(function (c) {
               var url = fixUrl(c.url || '');
@@ -2407,13 +2403,7 @@
           var item = Lampa.Template.get('online_mod', element);
           var hash_file = Lampa.Utils.hash(element.season ? [element.season, element.season > 10 ? ':' : '', element.episode, object.movie.original_title, element.title].join('') : object.movie.original_title + 'collaps');
           element.timeline = view;
-          item.append(Lampa.Timeline.render(view));
-
-          if (Lampa.Timeline.details) {
-            item.find('.online__quality').append(Lampa.Timeline.details(view, ' / '));
-          }
-
-          if (viewed.indexOf(hash_file) !== -1) item.append('<div class="torrent-item__viewed">' + Lampa.Template.get('icon_star', {}, true) + '</div>');
+          decorateOnlineCard(item, element, object.movie || {}, view);
           item.on('hover:enter', function (event, options) {
             if (object.movie.id) Lampa.Favorite.add('history', object.movie, 100);
 
@@ -2427,7 +2417,7 @@
                 },
                 timeline: element.timeline,
                 title: element.season ? element.title : select_title + (element.title == select_title ? '' : ' / ' + element.title),
-                headers: play_headers
+                headers: collapsPlaybackHeaders(element.audio_tracks, options)
               };
 
               if (element.season) {
@@ -2440,7 +2430,7 @@
                     },
                     timeline: elem.timeline,
                     title: elem.title,
-                    headers: play_headers
+                    headers: collapsPlaybackHeaders(elem.audio_tracks, options)
                   });
                 });
               } else {
@@ -2473,6 +2463,24 @@
           });
         });
         component.start(true);
+      }
+
+      // Lampa forwards headers as external-player intent extras. One Player consumes
+      // this local metadata field and removes it before making HTTP requests.
+      function collapsPlaybackHeaders(tracks, options) {
+        var headers = Object.assign({}, play_headers);
+        var namesEnabled = Lampa.Storage.get('online_mod_collaps_oneplayer_names', true);
+        var playerType = options && options.runas || Lampa.Storage.field('player');
+        if (!Lampa.Platform.is('android') || lampa_player
+            || options && options.runas && options.runas !== 'android'
+            || playerType === 'lampa' || playerType === 'inner'
+            || namesEnabled === false || namesEnabled === 'false'
+            || !tracks || !tracks.length || tracks.length > 64) return headers;
+        var names = tracks.map(function (track) { return String(track.language || '').trim().slice(0, 120); });
+        if (names.some(function (name) { return !name; })) return headers;
+        var encoded = names.map(function (name) { return encodeURIComponent(name); }).join('|');
+        if (encoded.length <= 4096) headers['X-OnePlayer-Audio-Names'] = encoded;
+        return headers;
       }
     }
 
@@ -2526,6 +2534,14 @@
           component: component_name,
           param: { name: 'online_mod_collaps_prefer_dash_v2', type: 'trigger', "default": true },
           field: { name: 'Предпочитать DASH (до 1080p)' }
+        });
+      }
+
+      {
+        Lampa.SettingsApi.addParam({
+          component: component_name,
+          param: { name: 'online_mod_collaps_oneplayer_names', type: 'trigger', "default": true },
+          field: { name: 'Передавать названия озвучек в One Player' }
         });
       }
 
@@ -3102,10 +3118,16 @@
           var voice_name = Lampa.Utils.shortText(filter_items.voice[choice.voice] || '', 50);
           var items = voice.items || [];
           items.forEach(function (media) {
+            var available_voices = voices.filter(function (candidate) {
+              return (candidate.items || []).some(function (entry) {
+                return String(entry.episode) === String(media.episode);
+              });
+            }).map(function (candidate) { return candidate.id; }).filter(Boolean);
             filtred.push({
               title: component.formatEpisodeTitle(media.season, media.episode),
               quality: media.quality + 'p',
               info: voice_name ? ' / ' + voice_name : '',
+              voices: available_voices,
               season: media.season,
               episode: media.episode,
               media: media
@@ -3145,13 +3167,7 @@
           var item = Lampa.Template.get('online_mod', element);
           var hash_file = Lampa.Utils.hash(element.season ? [element.season, element.season > 10 ? ':' : '', element.episode, object.movie.original_title, filter_items.voice[choice.voice]].join('') : object.movie.original_title + element.title);
           element.timeline = view;
-          item.append(Lampa.Timeline.render(view));
-
-          if (Lampa.Timeline.details) {
-            item.find('.online__quality').append(Lampa.Timeline.details(view, ' / '));
-          }
-
-          if (viewed.indexOf(hash_file) !== -1) item.append('<div class="torrent-item__viewed">' + Lampa.Template.get('icon_star', {}, true) + '</div>');
+          decorateOnlineCard(item, element, object.movie || {}, view);
           item.on('hover:enter', function () {
             if (object.movie.id) Lampa.Favorite.add('history', object.movie, 100);
             var extra = getFile(element);
@@ -5292,8 +5308,79 @@
       });
     }
 
+    var onlineCardSeasons = {};
+    function installOnlineCardStyle() {
+      var doc = window.document;
+      if (!doc || doc.getElementById('online-three-cards-style')) return;
+      var style = doc.createElement('style');
+      style.id = 'online-three-cards-style';
+      style.textContent = '.online-card{display:flex;align-items:stretch;gap:1em;padding:.6em;border-radius:.35em;min-width:0}.online-card.focus{background:rgba(255,255,255,.16)}.online-card__image{flex:0 0 12em;width:12em;aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:.25em;background:#202020}.online-card__art{display:block;width:100%;height:100%;object-fit:cover}.online-card__number{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:white;font-size:1.5em;text-shadow:0 1px 5px #000}.online-card .online__body{position:relative;display:flex;flex-direction:column;justify-content:center;flex:1;min-width:0;padding:0}.online-card__head,.online-card__bottom{display:flex;align-items:center;gap:1em;justify-content:space-between}.online-card .online__title{font-size:1.35em;line-height:1.25;min-width:0;white-space:normal}.online-card__duration,.online-card .online__quality{flex:none;white-space:nowrap}.online-card__timeline{height:.3em;border-radius:1em;background:rgba(255,255,255,.3);margin:.7em 0;overflow:hidden}.online-card__timeline .time-line{position:relative!important;top:auto!important;bottom:auto!important;left:auto!important;width:100%!important;height:100%!important;margin:0!important}.online-card__timeline .time-line>div{height:100%;background:#fff;border-radius:1em}.online-card__meta{min-width:0;white-space:normal;overflow-wrap:anywhere;opacity:.85}.online-card__bottom{font-size:.85em}';
+      doc.head.appendChild(style);
+    }
+    function onlineCardDuration(seconds) {
+      seconds = Math.floor(Number(seconds) || 0);
+      if (seconds <= 0) return '';
+      var hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds % 3600 / 60), rest = seconds % 60;
+      return (hours ? hours + ':' + ('0' + minutes).slice(-2) : minutes) + ':' + ('0' + rest).slice(-2);
+    }
+    function onlineCardImage(path) {
+      if (!path) return '';
+      if (/^https?:\/\//i.test(path)) return path;
+      return Lampa.TMDB && Lampa.TMDB.image ? Lampa.TMDB.image('t/p/w300' + path) : '';
+    }
+    function onlineCardDate(date) {
+      if (!/^\d{4}-\d{2}-\d{2}/.test(date || '')) return '';
+      var months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+      var parts = date.split('-'), month = Number(parts[1]);
+      return month >= 1 && month <= 12 ? Number(parts[2]) + ' ' + months[month - 1] : '';
+    }
+    function decorateOnlineCard(item, element, movie, view) {
+      var meta = [];
+      var voices = element.voices && element.voices.length ? element.voices.join(', ') : (element.info || '').replace(/^\s*\/\s*/, '');
+      if (!element.season && !voices && element.title && element.title !== movie.title && element.title !== movie.name) voices = element.title;
+      var image = onlineCardImage(movie.backdrop_path || movie.poster_path);
+      var duration = view && view.duration || (!element.season && movie.runtime ? movie.runtime * 60 : 0);
+      var date = onlineCardDate(!element.season && (movie.release_date || movie.first_air_date));
+      if (date) meta.push(date);
+      if (voices) meta.push(voices);
+      item.find('.online__title').text(element.season ? element.title : (movie.title || movie.name || element.title));
+      item.find('.online-card__number').text(element.episode ? ('0' + element.episode).slice(-2) : '');
+      item.find('.online-card__duration').text(onlineCardDuration(duration));
+      item.find('.online-card__meta').text(meta.join(' · '));
+      item.find('.online__quality').text(element.quality || '');
+      if (image) item.find('.online-card__art').attr('src', image);
+      item.find('.online-card__timeline').append(Lampa.Timeline.render(view));
+      if (!element.season || !element.episode || !movie.id || !Lampa.Api || !Lampa.Api.sources || !Lampa.Api.sources.tmdb) return;
+      if (movie.source && movie.source !== 'tmdb' && movie.source !== 'cub') return;
+      var key = movie.id + ':' + element.season;
+      var applyEpisode = function (episodes) {
+        var episode = episodes && episodes.filter(function (e) { return Number(e.episode_number) === Number(element.episode); })[0];
+        if (!episode) return;
+        if (episode.name) item.find('.online__title').text(episode.name);
+        var still = onlineCardImage(episode.still_path);
+        if (still) item.find('.online-card__art').attr('src', still);
+        if (!(view && view.duration) && episode.runtime) item.find('.online-card__duration').text(onlineCardDuration(episode.runtime * 60));
+        var date = onlineCardDate(episode.air_date), details = [];
+        if (date) details.push(date);
+        if (voices) details.push(voices);
+        item.find('.online-card__meta').text(details.join(' · '));
+      };
+      var cache = onlineCardSeasons[key];
+      if (cache) { if (cache.done) applyEpisode(cache.episodes); else cache.callbacks.push(applyEpisode); return; }
+      cache = onlineCardSeasons[key] = {done:false, callbacks:[applyEpisode]};
+      var finish = function (data) {
+        if (cache.done) return;
+        cache.done = true; cache.episodes = data && data.episodes || [];
+        cache.callbacks.forEach(function (callback) { callback(cache.episodes); });
+        cache.callbacks = [];
+      };
+      try { Lampa.Api.sources.tmdb.get('tv/' + movie.id + '/season/' + element.season, {}, finish, function () { finish(null); }); }
+      catch (error) { finish(null); }
+    }
+
     function resetTemplates() {
-      Lampa.Template.add('online_mod', "<div class=\"online selector\">\n        <div class=\"online__body\">\n            <div style=\"position: absolute;left: 0;top: -0.3em;width: 2.4em;height: 2.4em\">\n                <svg style=\"height: 2.4em; width:  2.4em;\" viewBox=\"0 0 128 128\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n                    <circle cx=\"64\" cy=\"64\" r=\"56\" stroke=\"white\" stroke-width=\"16\"/>\n                    <path d=\"M90.5 64.3827L50 87.7654L50 41L90.5 64.3827Z\" fill=\"white\"/>\n                </svg>\n            </div>\n            <div class=\"online__title\" style=\"padding-left: 2.1em;\">{title}</div>\n            <div class=\"online__quality\" style=\"padding-left: 3.4em;\">{quality}{info}</div>\n        </div>\n    </div>");
+      Lampa.Template.add('online_mod', '<div class="online online-card selector"><div class="online-card__image"><img class="online-card__art" loading="lazy"/><span class="online-card__number"></span></div><div class="online__body"><div class="online-card__head"><div class="online__title"></div><span class="online-card__duration"></span></div><div class="online-card__timeline"></div><div class="online-card__bottom"><div class="online-card__meta"></div><div class="online__quality"></div></div></div></div>');
+      installOnlineCardStyle();
       Lampa.Template.add('online_mod_folder', "<div class=\"online selector\">\n        <div class=\"online__body\">\n            <div style=\"position: absolute;left: 0;top: -0.3em;width: 2.4em;height: 2.4em\">\n                <svg style=\"height: 2.4em; width:  2.4em;\" viewBox=\"0 0 128 112\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n                    <rect y=\"20\" width=\"128\" height=\"92\" rx=\"13\" fill=\"white\"/>\n                    <path d=\"M29.9963 8H98.0037C96.0446 3.3021 91.4079 0 86 0H42C36.5921 0 31.9555 3.3021 29.9963 8Z\" fill=\"white\" fill-opacity=\"0.23\"/>\n                    <rect x=\"11\" y=\"8\" width=\"106\" height=\"76\" rx=\"13\" fill=\"white\" fill-opacity=\"0.51\"/>\n                </svg>\n            </div>\n            <div class=\"online__title\" style=\"padding-left: 2.1em;\">{title}</div>\n            <div class=\"online__quality\" style=\"padding-left: 3.4em;\">{quality}{info}</div>\n        </div>\n    </div>");
     }
 
