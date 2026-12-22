@@ -666,6 +666,80 @@ try {
         return 'movie';
     }
 
+    // Reuse the same matching and rating cache as the detail screen.
+    var shelfQueue = [], shelfRunning = 0, shelfPending = {};
+    function pumpShelfRatings() {
+        while (shelfRunning < 3 && shelfQueue.length) {
+            var task = shelfQueue.shift();
+            shelfRunning++;
+            (function(job) {
+                function finish(result) {
+                    var callbacks = shelfPending[job.key] || [];
+                    delete shelfPending[job.key];
+                    shelfRunning--;
+                    callbacks.forEach(function(fn) {
+                        try { fn(result); } catch (error) { if (window.console) console.error('[Ratings: shelf callback]', error); }
+                    });
+                    pumpShelfRatings();
+                }
+                function save(result) {
+                    if (result && (result.kinopoisk || result.imdb)) {
+                        var old = getKpCache(job.cacheKey) || {};
+                        saveKpCache(job.cacheKey, {kp: result.kinopoisk || old.kp, imdb: result.imdb || old.imdb}, job.card.id);
+                    }
+                    finish(result);
+                }
+                try {
+                    getKPRatings(job.card, getRandomToken(KP_API_KEYS), job.card.id, function(result) {
+                        if (job.source !== 'imdb' || (result && result.imdb)) return save(result);
+                        var mappings = Lampa.Storage.get(ID_MAPPING_CACHE) || {};
+                        var mapping = mappings[job.card.type + '_tmdb_' + job.card.id];
+                        var kpId = job.card.kinopoisk_id || (mapping && mapping.version === 2 && mapping.kinopoisk_id);
+                        if (!kpId) return save(result);
+                        ratingRequest('https://kinopoiskapiunofficial.tech/api/v2.2/films/' + encodeURIComponent(kpId), {
+                            headers: {'X-API-KEY': getRandomToken(KP_API_KEYS)}
+                        }, 'json', 4500).then(function(details) {
+                            var value = parseFloat(details.ratingImdb);
+                            if (value > 0 && value <= 10) {
+                                result = result || {kinopoisk: null, imdb: null};
+                                result.imdb = value;
+                            }
+                            save(result);
+                        }, function() { save(result); });
+                    });
+                } catch (error) {
+                    finish(null);
+                }
+            })(task);
+        }
+    }
+    window.__ratingsShelfLookup = function(card, source, callback) {
+        var type = getCardType(card);
+        var normalized = {
+            id: card.id, type: type,
+            kinopoisk_id: card.kinopoisk_id || card.kinopoiskId || card.kp_id || null,
+            imdb_id: card.imdb_id || (card.external_ids && card.external_ids.imdb_id) || card.imdb || null,
+            title: card.title || card.name || '',
+            original_title: card.original_title || card.original_name || '',
+            release_date: card.release_date || card.first_air_date || ''
+        };
+        var cacheKey = type + '_tmdb_' + normalized.id;
+        var cache = getKpCache(cacheKey) || getKpCache(type + '_' + (normalized.imdb_id || normalized.kinopoisk_id || normalized.id));
+        var value = cache && (source === 'kp' ? cache.kp : cache.imdb);
+        if (value > 0) return callback(value);
+        if (source === 'imdb' && normalized.imdb_id) {
+            var omdb = Lampa.Storage.get(OMDB_CACHE) || {};
+            var item = omdb[normalized.imdb_id];
+            if (item && Date.now() - item.timestamp < CACHE_TIME && item.imdb > 0) return callback(item.imdb);
+        }
+        var key = cacheKey + '_' + source;
+        function deliver(result) { callback(result && (source === 'kp' ? result.kinopoisk : result.imdb)); }
+        if (shelfPending[key]) { shelfPending[key].push(deliver); return; }
+        shelfPending[key] = [deliver];
+        shelfQueue.push({key: key, cacheKey: cacheKey, card: normalized, source: source});
+        pumpShelfRatings();
+    };
+
     function updateAverageSeparator(render) {
         if (!render) return;
         var rateLine = $('.full-start-new__rate-line', render);
@@ -1751,6 +1825,7 @@ try {
     if (source === "tmdb") done(data.vote_average);
     else if (source === "bylampa") getByLampaRating(data, done);
     else if (source === "lampa") getLampaRating(data, done);
+    else if (typeof window.__ratingsShelfLookup === "function") window.__ratingsShelfLookup(data, source, done);
     else getKinopoiskRating(data, done);
   }
   function refreshCards() {
