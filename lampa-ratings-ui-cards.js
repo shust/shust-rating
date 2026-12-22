@@ -452,7 +452,32 @@ try {
     //-----------------------------------------------------get---kinopoisk-------------------------------------
     var kpRequestsInFlight = {};
 
+    var kpUnavailableKeys = {};
+    var kpFallbackKey = "14342b35-714b-449d-bf10-30d0d9ac22e6";
     function ratingRequest(url, options, format, timeout) {
+        if (!/^https:\/\/kinopoiskapiunofficial\.tech\//.test(url) || !options || !options.headers || !options.headers['X-API-KEY'])
+            return ratingRequestOnce(url, options, format, timeout);
+        var candidates = [options.headers['X-API-KEY']];
+        if (candidates.indexOf(kpFallbackKey) < 0) candidates.push(kpFallbackKey);
+        function attempt(index) {
+            while (index < candidates.length && kpUnavailableKeys[candidates[index]]) index++;
+            if (index >= candidates.length) return Promise.reject(new Error('Kinopoisk API keys unavailable'));
+            var requestOptions = {}, headers = {};
+            for (var key in options) requestOptions[key] = options[key];
+            for (var name in options.headers) headers[name] = options.headers[name];
+            headers['X-API-KEY'] = candidates[index];
+            requestOptions.headers = headers;
+            return ratingRequestOnce(url, requestOptions, format, timeout).catch(function(error) {
+                if (error && (error.status === 401 || error.status === 402 || error.status === 403 || error.status === 429)) {
+                    kpUnavailableKeys[candidates[index]] = true;
+                    return attempt(index + 1);
+                }
+                throw error;
+            });
+        }
+        return attempt(0);
+    }
+    function ratingRequestOnce(url, options, format, timeout) {
         return new Promise(function(resolve, reject) {
             var finished = false;
             var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -471,7 +496,7 @@ try {
                 if (controller) controller.abort();
             }, timeout);
             fetch(url, requestOptions).then(function(response) {
-                if (!response.ok) throw new Error('HTTP ' + response.status);
+                if (!response.ok) { var error = new Error('HTTP ' + response.status); error.status = response.status; throw error; }
                 return format === 'json' ? response.json() : response.text();
             }).then(function(value) { finish(null, value); }, function(error) { finish(error); });
         });
@@ -669,7 +694,7 @@ try {
     // Reuse the same matching and rating cache as the detail screen.
     var shelfQueue = [], shelfRunning = 0, shelfPending = {};
     function pumpShelfRatings() {
-        while (shelfRunning < 3 && shelfQueue.length) {
+        while (shelfRunning < 1 && shelfQueue.length) {
             var task = shelfQueue.shift();
             shelfRunning++;
             (function(job) {
@@ -689,6 +714,7 @@ try {
                     }
                     finish(result);
                 }
+                if (job.isVisible && !job.isVisible()) { finish({__shelfDeferred: true}); return; }
                 try {
                     getKPRatings(job.card, getRandomToken(KP_API_KEYS), job.card.id, function(result) {
                         if (job.source !== 'imdb' || (result && result.imdb)) return save(result);
@@ -713,7 +739,7 @@ try {
             })(task);
         }
     }
-    window.__ratingsShelfLookup = function(card, source, callback) {
+    window.__ratingsShelfLookup = function(card, source, callback, isVisible) {
         var type = getCardType(card);
         var normalized = {
             id: card.id, type: type,
@@ -733,10 +759,10 @@ try {
             if (item && Date.now() - item.timestamp < CACHE_TIME && item.imdb > 0) return callback(item.imdb);
         }
         var key = cacheKey + '_' + source;
-        function deliver(result) { callback(result && (source === 'kp' ? result.kinopoisk : result.imdb)); }
+        function deliver(result) { callback(result && result.__shelfDeferred ? result : result && (source === 'kp' ? result.kinopoisk : result.imdb)); }
         if (shelfPending[key]) { shelfPending[key].push(deliver); return; }
         shelfPending[key] = [deliver];
-        shelfQueue.push({key: key, cacheKey: cacheKey, card: normalized, source: source});
+        shelfQueue.push({key: key, cacheKey: cacheKey, card: normalized, source: source, isVisible: isVisible});
         pumpShelfRatings();
     };
 
@@ -1786,6 +1812,36 @@ try {
   function unwrap(value) {
     return value && value.querySelector ? value : value && value[0];
   }
+  var shelfVisibilityObserver = null;
+  function lookupVisibleShelf(card, data, source, done) {
+    if (!window.IntersectionObserver) return window.__ratingsShelfLookup(data, source, done);
+    if (!shelfVisibilityObserver) {
+      shelfVisibilityObserver = new window.IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+          if (!entry.isIntersecting) return;
+          shelfVisibilityObserver.unobserve(entry.target);
+          var task = entry.target.__ratingsVisibleTask;
+          entry.target.__ratingsVisibleTask = null;
+          if (task && document.documentElement.contains(entry.target)) task();
+        });
+      });
+    }
+    function isVisible() {
+      if (!document.documentElement.contains(card)) return false;
+      var rect = card.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 &&
+        rect.top < (window.innerHeight || document.documentElement.clientHeight) &&
+        rect.left < (window.innerWidth || document.documentElement.clientWidth);
+    }
+    card.__ratingsVisibleTask = function() {
+      window.__ratingsShelfLookup(data, source, function(value) {
+        if (value && value.__shelfDeferred) {
+          if (document.documentElement.contains(card)) lookupVisibleShelf(card, data, source, done);
+        } else done(value);
+      }, isVisible);
+    };
+    shelfVisibilityObserver.observe(card);
+  }
   function updateCard(item) {
     var card = unwrap(item.card || item.html || item);
     if (!card || !card.querySelector || !card.classList || !card.classList.contains("card")) return;
@@ -1825,7 +1881,7 @@ try {
     if (source === "tmdb") done(data.vote_average);
     else if (source === "bylampa") getByLampaRating(data, done);
     else if (source === "lampa") getLampaRating(data, done);
-    else if (typeof window.__ratingsShelfLookup === "function") window.__ratingsShelfLookup(data, source, done);
+    else if (typeof window.__ratingsShelfLookup === "function") lookupVisibleShelf(card, data, source, done);
     else getKinopoiskRating(data, done);
   }
   function refreshCards() {
