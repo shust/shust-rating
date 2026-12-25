@@ -694,7 +694,7 @@ try {
     // Reuse the same matching and rating cache as the detail screen.
     var shelfQueue = [], shelfRunning = 0, shelfPending = {};
     function pumpShelfRatings() {
-        while (shelfRunning < 1 && shelfQueue.length) {
+        while (shelfRunning < 3 && shelfQueue.length) {
             var task = shelfQueue.shift();
             shelfRunning++;
             (function(job) {
@@ -1813,34 +1813,53 @@ try {
     return value && value.querySelector ? value : value && value[0];
   }
   var shelfVisibilityObserver = null;
+  function shelfScope(card) {
+    // Lampa's horizontal rows use items-line; categories and search grids do not.
+    var line = card.closest && card.closest('.items-line');
+    return line && line.querySelector('.items-line__body') ? line.querySelector('.items-line__body') : card;
+  }
   function lookupVisibleShelf(card, data, source, done) {
     if (!window.IntersectionObserver) return window.__ratingsShelfLookup(data, source, done);
+    var scope = shelfScope(card);
     if (!shelfVisibilityObserver) {
       shelfVisibilityObserver = new window.IntersectionObserver(function(entries) {
         entries.forEach(function(entry) {
           if (!entry.isIntersecting) return;
-          shelfVisibilityObserver.unobserve(entry.target);
-          var task = entry.target.__ratingsVisibleTask;
-          entry.target.__ratingsVisibleTask = null;
-          if (task && document.documentElement.contains(entry.target)) task();
+          var target = entry.target;
+          shelfVisibilityObserver.unobserve(target);
+          var waiting = target.__ratingsWaitingCards || [];
+          target.__ratingsWaitingCards = [];
+          waiting.forEach(function(waitingCard) {
+            if (waitingCard.__ratingsVisibilityScope !== target) return;
+            var task = waitingCard.__ratingsVisibleTask;
+            waitingCard.__ratingsVisibleTask = null;
+            if (task && document.documentElement.contains(waitingCard)) task();
+          });
         });
       });
     }
     function isVisible() {
-      if (!document.documentElement.contains(card)) return false;
-      var rect = card.getBoundingClientRect();
+      if (!document.documentElement.contains(card) || !document.documentElement.contains(scope)) return false;
+      var rect = scope.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 &&
         rect.top < (window.innerHeight || document.documentElement.clientHeight) &&
         rect.left < (window.innerWidth || document.documentElement.clientWidth);
     }
+    card.__ratingsVisibilityScope = scope;
+    card.__ratingsVisibilityDone = done;
     card.__ratingsVisibleTask = function() {
       window.__ratingsShelfLookup(data, source, function(value) {
         if (value && value.__shelfDeferred) {
           if (document.documentElement.contains(card)) lookupVisibleShelf(card, data, source, done);
-        } else done(value);
+        } else {
+          if (card.__ratingsVisibilityDone === done) card.__ratingsVisibilityDone = null;
+          done(value);
+        }
       }, isVisible);
     };
-    shelfVisibilityObserver.observe(card);
+    var waiting = scope.__ratingsWaitingCards || (scope.__ratingsWaitingCards = []);
+    if (waiting.indexOf(card) < 0) waiting.push(card);
+    shelfVisibilityObserver.observe(scope);
   }
   function updateCard(item) {
     var card = unwrap(item.card || item.html || item);
@@ -1855,8 +1874,14 @@ try {
     if (
       badge.getAttribute("data-rating-source") === source &&
       badge.getAttribute("data-rating-key") === key
-    )
+    ) {
+      // Some cards are created before their row is attached to the DOM.
+      // Move their pending observation to the row once it becomes available.
+      if (card.__ratingsVisibilityDone && card.__ratingsVisibleTask &&
+          card.__ratingsVisibilityScope !== shelfScope(card))
+        lookupVisibleShelf(card, data, source, card.__ratingsVisibilityDone);
       return;
+    }
     badge.setAttribute("data-rating-source", source);
     badge.setAttribute("data-rating-key", key);
     var token = {};
